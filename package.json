@@ -1,0 +1,22 @@
+{
+	"name": "world",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"packageManager": "pnpm@12.30.1",
+	"engines": {
+		"node": ">=26 <27"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"check": "biome check .",
+		"check:fix": "biome check --write .",
+		"knip": "knip",
+		"verify": "pnpm run typecheck && pnpm run check && pnpm run knip"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.11",
+		"knip": "6.57.0",
+		"typescript": "7.1.2"
+	}
+}

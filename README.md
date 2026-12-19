@@ -23,9 +23,18 @@
 - [docs/glossary.md](docs/glossary.md) — единый глоссарий терминов проекта.
 - [AGENTS.md](AGENTS.md) — правила работы в репозитории для LLM-агентов.
 
-## Требования к окружению (по мере подключения вех)
+## Требования к окружению и проверки
 
-- Minecraft Bedrock Edition `26.x` (для запуска и проверки сборок)
-- Go (для `tools/worldgen/`)
-- Node.js + TypeScript (для сборки `addon/` и минимальных unit-тестов ядра)
-- Blockbench (для 3D-моделей `.geo.json` и текстур)
+Версии тулчейнов (`node`, `pnpm`, `go`, `golangci-lint`) зафиксированы в [mise.toml](mise.toml).
+
+- **Minecraft Bedrock Edition `26.x`** — запуск и проверка сборок.
+- **mise** — установка тулчейнов (`mise install`).
+- **pnpm** — зависимости и скрипты TypeScript (`pnpm install`).
+- **Blockbench** — 3D-модели (`.geo.json`) и текстуры.
+
+Основные команды проверки:
+
+```bash
+mise run lint       # TypeScript (tsc + Biome + Knip) и Go (golangci-lint)
+pnpm run check:fix  # автоисправление форматирования и импортов через Biome
+```
