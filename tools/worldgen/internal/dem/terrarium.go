@@ -19,7 +19,7 @@ import (
 const (
 	terrariumURLTemplate = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png"
 	tileSize             = 256
-	maxFetchWorkers      = 8
+	maxFetchWorkers      = 24
 	maxMercatorLat       = 85.0
 )
 

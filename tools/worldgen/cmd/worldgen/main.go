@@ -18,6 +18,7 @@ func main() {
 	mode := flag.String("mode", "earth", "generation mode: earth | spike")
 	configPath := flag.String("config", "config/planets.json", "path to shared planets.json")
 	landmarksPath := flag.String("landmarks", "config/landmarks.json", "path to shared landmarks.json")
+	citiesPath := flag.String("cities", "", "optional path to additional cities.json")
 	demCache := flag.String("dem-cache", "data/raw/terrarium", "local cache directory for AWS Terrarium DEM tiles")
 	demZoom := flag.Int("dem-zoom", 3, "Terrarium tile zoom level (0..15; 3 covers global 2048px)")
 	outZip := flag.String("out", "dist/worlds/earth-moon-mars.mcworld", "output .mcworld archive path")
@@ -30,14 +31,14 @@ func main() {
 	attachPacks := flag.Bool("attach-packs", true, "write world_behavior_packs.json and world_resource_packs.json")
 	flag.Parse()
 
-	if err := run(*mode, *configPath, *landmarksPath, *demCache, *demZoom, *worldName, *worldDir, *outZip, *previewPNG, *earthTexPNG, *bpDir, *rpDir, *attachPacks); err != nil {
+	if err := run(*mode, *configPath, *landmarksPath, *citiesPath, *demCache, *demZoom, *worldName, *worldDir, *outZip, *previewPNG, *earthTexPNG, *bpDir, *rpDir, *attachPacks); err != nil {
 		fmt.Fprintf(os.Stderr, "worldgen: %v\n", err)
 		os.Exit(1)
 	}
 }
 
 func run(
-	mode, configPath, landmarksPath, demCache string,
+	mode, configPath, landmarksPath, citiesPath, demCache string,
 	demZoom int,
 	worldName, worldDir, outZip, previewPNG, earthTexPNG, bpDir, rpDir string,
 	attachPacks bool,
@@ -80,6 +81,13 @@ func run(
 			if err != nil {
 				return err
 			}
+		}
+		if citiesPath != "" {
+			extraCities, err := config.LoadLandmarks(citiesPath)
+			if err != nil {
+				return err
+			}
+			landmarks = append(landmarks, extraCities...)
 		}
 		sampler, err := dem.NewTerrariumSampler(
 			context.Background(),

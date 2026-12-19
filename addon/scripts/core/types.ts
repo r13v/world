@@ -57,6 +57,8 @@ export interface LandmarkDefinition {
 	lat: number
 	lon: number
 	kind: string
+	cityStyle?: string
+	cityRadius?: number
 }
 
 export interface LandmarksConfig {

@@ -102,18 +102,24 @@ func registerPlanetDimension(p *config.PlanetDefinition, waterEvaporates, weathe
 	return dim, nil
 }
 
-// ElevationToBlockY maps real meters above/below sea level to Minecraft Y coordinates.
+// ElevationToBlockY maps real meters above/below sea level to playable Minecraft Y coordinates.
+// Plains stay gently flat (0..400m -> +1..8), plateaus roll softly (400..1500m -> +8..26),
+// and major mountain ranges rise cleanly to ~y=213 without artificial low-elevation spikes.
 func ElevationToBlockY(meters float64) int16 {
-	if meters < 0 {
-		depth := math.Min(30.0, math.Abs(meters)/160.0)
+	if meters <= 0 {
+		depth := math.Min(28.0, math.Abs(meters)/180.0)
 		return SeaLevel - int16(math.Max(1.0, math.Round(depth)))
 	}
-	if meters < 8 {
-		return SeaLevel + int16(math.Round(meters/4.0))
+	var dy float64
+	switch {
+	case meters <= 400:
+		dy = 1.0 + (meters/400.0)*7.0
+	case meters <= 1500:
+		dy = 8.0 + ((meters-400.0)/1100.0)*18.0
+	default:
+		dy = 26.0 + math.Pow((meters-1500.0)/7350.0, 1.05)*125.0
 	}
-	// Smooth curve so Mount Everest (8849m) towers dramatically to y ~ 256 while continents read crisply.
-	scaled := 2.0 + math.Pow(meters/8850.0, 0.72)*192.0
-	y := min(max(int(math.Round(float64(SeaLevel)+scaled)), int(SeaLevel)), 300)
+	y := min(max(int(math.Round(float64(SeaLevel)+dy)), int(SeaLevel)+1), 240)
 	return int16(y)
 }
 
@@ -285,6 +291,9 @@ type blockPalette struct {
 	blueConc         uint32
 	glass            uint32
 	seaLantern       uint32
+	oakLog           uint32
+	oakLeaves        uint32
+	oakPlanks        uint32
 	lunarTitaniumOre uint32
 	marsCrimsonOre   uint32
 	venusSulfurOre   uint32
@@ -336,6 +345,9 @@ func newBlockPalette() blockPalette {
 		blueConc:         world.BlockRuntimeID(block.Concrete{Colour: item.ColourBlue()}),
 		glass:            world.BlockRuntimeID(block.Glass{}),
 		seaLantern:       world.BlockRuntimeID(block.SeaLantern{}),
+		oakLog:           world.BlockRuntimeID(block.Log{Wood: block.OakWood()}),
+		oakLeaves:        world.BlockRuntimeID(block.Leaves{Type: block.OakLeaves(), Persistent: true}),
+		oakPlanks:        world.BlockRuntimeID(block.Planks{Wood: block.OakWood()}),
 		lunarTitaniumOre: world.BlockRuntimeID(lunarTitaniumBlock),
 		marsCrimsonOre:   world.BlockRuntimeID(marsCrimsonBlock),
 		venusSulfurOre:   world.BlockRuntimeID(venusSulfurBlock),
@@ -384,11 +396,13 @@ func resolveEarthLandmarks(earth *config.PlanetDefinition, sampler dem.Sampler, 
 		xF, zF := config.GeoToSurface(earth, lm.Lat, lm.Lon)
 		groundY := max(ElevationToBlockY(sampler.ElevationMeters(lm.Lat, lm.Lon)), SeaLevel+1)
 		placed = append(placed, placedLandmark{
-			id:      lm.ID,
-			kind:    lm.Kind,
-			x:       int(math.Round(xF)),
-			z:       int(math.Round(zF)),
-			groundY: groundY,
+			id:         lm.ID,
+			kind:       lm.Kind,
+			x:          int(math.Round(xF)),
+			z:          int(math.Round(zF)),
+			groundY:    groundY,
+			cityStyle:  lm.CityStyle,
+			cityRadius: lm.CityRadius,
 		})
 	}
 	return placed
@@ -499,28 +513,40 @@ func generateEarthParallel(
 
 	width := (maxCX - minCX + 1) * 16
 	height := (maxCZ - minCZ + 1) * 16
+	const maxPreviewW = 2048
+	const maxPreviewH = 1024
+	previewStepX := max(1, width/maxPreviewW)
+	previewStepZ := max(1, height/maxPreviewH)
+	previewW := width / previewStepX
+	previewH := height / previewStepZ
 	var preview *image.RGBA
 	if opts.PreviewPNG != "" || opts.EarthTexturePNG != "" {
-		preview = image.NewRGBA(image.Rect(0, 0, width, height))
+		preview = image.NewRGBA(image.Rect(0, 0, previewW, previewH))
 	}
 
-	totalChunks := (maxCX - minCX + 1) * (maxCZ - minCZ + 1)
-	jobs := make(chan chunkCoord, totalChunks)
-	for cx := minCX; cx <= maxCX; cx++ {
-		for cz := minCZ; cz <= maxCZ; cz++ {
-			jobs <- chunkCoord{cx: cx, cz: cz}
-		}
-	}
-	close(jobs)
-
+	cities := filterCities(landmarks)
 	workers := min(max(runtime.NumCPU(), 1), 12)
+	jobs := make(chan chunkCoord, workers*8)
+	go func() {
+		for cx := minCX; cx <= maxCX; cx++ {
+			for cz := minCZ; cz <= maxCZ; cz++ {
+				jobs <- chunkCoord{cx: cx, cz: cz}
+			}
+		}
+		close(jobs)
+	}()
+
 	results := make(chan builtChunk, workers*4)
 
 	var wg sync.WaitGroup
 	for range workers {
 		wg.Go(func() {
 			for job := range jobs {
-				c := buildEarthChunk(job.cx, job.cz, minCX, minCZ, minY, maxY, dimRange, earth, opts.EarthDEM, blocks, biomes, landmarks, preview)
+				c := buildEarthChunk(
+					job.cx, job.cz, minCX, minCZ, minY, maxY, dimRange,
+					earth, opts.EarthDEM, blocks, biomes, landmarks, cities,
+					preview, previewStepX, previewStepZ,
+				)
 				results <- builtChunk{cx: job.cx, cz: job.cz, c: c}
 			}
 		})
@@ -563,13 +589,13 @@ func generateEarthParallel(
 	if preview != nil && opts.PreviewPNG != "" {
 		red := color.RGBA{R: 255, G: 36, B: 36, A: 255}
 		for _, lm := range landmarks {
-			px := lm.x - minCX*16
-			py := lm.z - minCZ*16
+			px := (lm.x - minCX*16) / previewStepX
+			py := (lm.z - minCZ*16) / previewStepZ
 			for d := -5; d <= 5; d++ {
-				if px+d >= 0 && px+d < width && py >= 0 && py < height {
+				if px+d >= 0 && px+d < previewW && py >= 0 && py < previewH {
 					preview.SetRGBA(px+d, py, red)
 				}
-				if px >= 0 && px < width && py+d >= 0 && py+d < height {
+				if px >= 0 && px < previewW && py+d >= 0 && py+d < previewH {
 					preview.SetRGBA(px, py+d, red)
 				}
 			}
@@ -590,9 +616,12 @@ func buildEarthChunk(
 	blocks blockPalette,
 	biomes biomePalette,
 	landmarks []placedLandmark,
+	cities []placedLandmark,
 	preview *image.RGBA,
+	previewStepX, previewStepZ int,
 ) *chunk.Chunk {
 	c := chunk.New(world.DefaultBlockRegistry, dimRange)
+	nearCities := chunkCities(cx, cz, cities)
 
 	for lx := range uint8(16) {
 		wx := cx*16 + int(lx)
@@ -605,8 +634,15 @@ func buildEarthChunk(
 				meters = 180 + (-68-lat)*35
 			}
 			topY := ElevationToBlockY(meters)
+			if len(nearCities) > 0 {
+				topY = cityTerraceHeight(wx, wz, topY, nearCities)
+			}
 
 			biomeID, topRID, subRID, pCol := classifyGlobalEarthColumn(lat, lon, meters, blocks, biomes)
+			if len(nearCities) > 0 && topY > SeaLevel && meters < 0 {
+				topRID = blocks.grass
+				subRID = blocks.dirt
+			}
 
 			c.SetBlock(lx, minY, lz, 0, blocks.bedrock)
 			for y := minY + 1; y <= topY; y++ {
@@ -631,14 +667,22 @@ func buildEarthChunk(
 			}
 
 			if preview != nil {
-				// Distinct (px, py) pixels per chunk -> safe concurrent writes into disjoint RGBA offsets.
-				px := wx - minCX*16
-				py := wz - minCZ*16
-				preview.SetRGBA(px, py, pCol)
+				ox := wx - minCX*16
+				oz := wz - minCZ*16
+				if ox%previewStepX == 0 && oz%previewStepZ == 0 {
+					px := ox / previewStepX
+					py := oz / previewStepZ
+					if px < preview.Bounds().Dx() && py < preview.Bounds().Dy() {
+						preview.SetRGBA(px, py, pCol)
+					}
+				}
 			}
 		}
 	}
 
+	for _, lm := range nearCities {
+		stampCityInChunk(c, cx, cz, lm, blocks)
+	}
 	for _, lm := range landmarks {
 		stampLandmarkInChunk(c, cx, cz, lm, blocks)
 	}

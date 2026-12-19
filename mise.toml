@@ -88,9 +88,9 @@ depends = ["addon:build"]
 run = "(cd tools/worldgen && go run ./cmd/worldgen -mode spike -out ../../dist/worlds/spike-1c.mcworld -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
 
 [tasks."worldgen:earth"]
-description = "Generate Full Earth (2048x1024, 8 landmarks) + Moon + Mars + Venus + Jupiter .mcworld + preview PNG + real Earth orbit texture"
+description = "Generate 6x Full Earth (12288x6144, 57 cities + landmarks) + Moon + Mars + Venus + Jupiter .mcworld"
 depends = ["addon:build"]
-run = "(cd tools/worldgen && go run ./cmd/worldgen -mode earth -config ../../config/planets.json -landmarks ../../config/landmarks.json -dem-cache ../../data/raw/terrarium -dem-zoom 3 -out ../../dist/worlds/earth-moon-mars.mcworld -preview ../../dist/worlds/earth-preview.png -earth-texture ../../addon/packs/RP/textures/entity/planet_earth.png -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
+run = "(cd tools/worldgen && go run ./cmd/worldgen -mode earth -config ../../config/planets.json -landmarks ../../config/landmarks.json -cities ../../config/cities.json -dem-cache ../../data/raw/terrarium -dem-zoom 5 -out ../../dist/worlds/earth-moon-mars.mcworld -preview ../../dist/worlds/earth-preview.png -earth-texture ../../addon/packs/RP/textures/entity/planet_earth.png -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
 
 [tasks.pre-commit]
 description = "Git pre-commit hook: run TypeScript typecheck, Biome, Knip, and golangci-lint"

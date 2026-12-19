@@ -69,14 +69,16 @@ type PlanetsConfig struct {
 	Planets []PlanetDefinition   `json:"planets"`
 }
 
-// LandmarkDefinition describes a named world landmark at real geographic coordinates.
+// LandmarkDefinition describes a named world landmark/city at real geographic coordinates.
 type LandmarkDefinition struct {
-	ID       string  `json:"id"`
-	Name     string  `json:"name"`
-	PlanetID string  `json:"planetId"`
-	Lat      float64 `json:"lat"`
-	Lon      float64 `json:"lon"`
-	Kind     string  `json:"kind"`
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
+	PlanetID   string  `json:"planetId"`
+	Lat        float64 `json:"lat"`
+	Lon        float64 `json:"lon"`
+	Kind       string  `json:"kind"`
+	CityStyle  string  `json:"cityStyle,omitempty"`
+	CityRadius int     `json:"cityRadius,omitempty"`
 }
 
 // LandmarksConfig mirrors config/landmarks.json.

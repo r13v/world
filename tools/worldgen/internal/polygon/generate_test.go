@@ -80,8 +80,8 @@ func TestGenerateEarthMoonMarsAndCustomDimensions(t *testing.T) {
 	}
 
 	landmarks := []config.LandmarkDefinition{
-		{ID: "paris", Name: "Paris", PlanetID: "earth", Lat: 48.8584, Lon: 2.2945, Kind: "eiffel_tower"},
-		{ID: "giza", Name: "Giza", PlanetID: "earth", Lat: 29.9792, Lon: 31.1342, Kind: "pyramid"},
+		{ID: "paris", Name: "Paris", PlanetID: "earth", Lat: 48.8584, Lon: 2.2945, Kind: "eiffel_tower", CityStyle: "europe", CityRadius: 24},
+		{ID: "giza", Name: "Giza", PlanetID: "earth", Lat: 29.9792, Lon: 31.1342, Kind: "pyramid", CityStyle: "desert", CityRadius: 22},
 	}
 
 	err := Generate(Options{

@@ -10,7 +10,7 @@
 		{
 			"id": "earth",
 			"dimensionId": "minecraft:overworld",
-			"bounds": { "minX": -1024, "maxX": 1024, "minZ": -512, "maxZ": 512 },
+			"bounds": { "minX": -6144, "maxX": 6144, "minZ": -3072, "maxZ": 3072 },
 			"geoBounds": {
 				"minLat": -90,
 				"maxLat": 90,

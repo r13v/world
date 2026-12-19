@@ -5,11 +5,13 @@ import (
 )
 
 type placedLandmark struct {
-	id      string
-	kind    string
-	x       int
-	z       int
-	groundY int16
+	id         string
+	kind       string
+	x          int
+	z          int
+	groundY    int16
+	cityStyle  string
+	cityRadius int
 }
 
 type blockSetter func(wx int, wy int16, wz int, rid uint32)
@@ -52,6 +54,16 @@ func stampLandmarkInChunk(c *chunk.Chunk, cx, cz int, lm placedLandmark, blocks 
 		buildSydneyOpera(set, lm.x, lm.z, lm.groundY, blocks)
 	case "kremlin":
 		buildKremlin(set, lm.x, lm.z, lm.groundY, blocks)
+	case "triumph_arch":
+		buildTriumphArch(set, lm.x, lm.z, lm.groundY, blocks)
+	case "clock_tower":
+		buildClockTower(set, lm.x, lm.z, lm.groundY, blocks)
+	case "colosseum":
+		buildColosseum(set, lm.x, lm.z, lm.groundY, blocks)
+	case "pagoda":
+		buildPagoda(set, lm.x, lm.z, lm.groundY, blocks)
+	case "town_fountain":
+		buildTownFountain(set, lm.x, lm.z, lm.groundY, blocks)
 	case "summit_beacon":
 		buildSummitBeacon(set, lm.x, lm.z, lm.groundY, blocks)
 	}
@@ -368,6 +380,138 @@ func buildKremlin(set blockSetter, cx, cz int, groundY int16, b blockPalette) {
 		}
 		set(cx+corner[0], groundY+14, cz+corner[1], b.gold)
 	}
+}
+
+func buildTriumphArch(set blockSetter, cx, cz int, groundY int16, b blockPalette) {
+	fillPlaza(set, cx, cz, groundY, 9, b.sandstone)
+	// Four granite/sandstone piers creating 3 classical arches
+	for dy := int16(1); dy <= 13; dy++ {
+		for dx := -7; dx <= 7; dx++ {
+			for dz := -2; dz <= 2; dz++ {
+				inCenterArch := absInt(dx) <= 2 && dy <= 9
+				inSideArch := (absInt(dx) >= 4 && absInt(dx) <= 5) && dy <= 7
+				if inCenterArch || inSideArch {
+					continue
+				}
+				rid := b.sandstone
+				if dy == 10 || dy == 13 {
+					rid = b.whiteConc
+				}
+				set(cx+dx, groundY+dy, cz+dz, rid)
+			}
+		}
+	}
+	for dx := -3; dx <= 3; dx++ {
+		set(cx+dx, groundY+14, cz, b.gold)
+	}
+	set(cx, groundY+15, cz, b.seaLantern)
+}
+
+func buildClockTower(set blockSetter, cx, cz int, groundY int16, b blockPalette) {
+	fillPlaza(set, cx, cz, groundY, 9, b.stoneBricks)
+	for dy := int16(1); dy <= 28; dy++ {
+		y := groundY + dy
+		for dx := -3; dx <= 3; dx++ {
+			for dz := -3; dz <= 3; dz++ {
+				if absInt(dx) < 3 && absInt(dz) < 3 && dy < 28 {
+					continue
+				}
+				isClockFace := dy >= 21 && dy <= 25 && (absInt(dx) <= 1 || absInt(dz) <= 1)
+				rid := b.sandstone
+				if isClockFace {
+					rid = b.whiteConc
+					if dy == 23 && (dx == 0 || dz == 0) {
+						rid = b.gold
+					}
+				} else if absInt(dx) == 3 && absInt(dz) == 3 {
+					rid = b.gold
+				}
+				set(cx+dx, y, cz+dz, rid)
+			}
+		}
+	}
+	for dy := int16(29); dy <= 37; dy++ {
+		r := max(0, 3-int(dy-29)/2)
+		for dx := -r; dx <= r; dx++ {
+			for dz := -r; dz <= r; dz++ {
+				set(cx+dx, groundY+dy, cz+dz, b.grayConc)
+			}
+		}
+	}
+	set(cx, groundY+38, cz, b.seaLantern)
+}
+
+func buildColosseum(set blockSetter, cx, cz int, groundY int16, b blockPalette) {
+	fillPlaza(set, cx, cz, groundY, 10, b.sand)
+	for dy := int16(1); dy <= 12; dy++ {
+		for dx := -10; dx <= 10; dx++ {
+			for dz := -8; dz <= 8; dz++ {
+				rNorm := float64(dx*dx)/100.0 + float64(dz*dz)/64.0
+				if rNorm < 0.56 || rNorm > 1.05 {
+					continue
+				}
+				// Authentic broken upper tier on one side + arched openings
+				if dy > 8 && dx > 2 {
+					continue
+				}
+				if (dy == 3 || dy == 7 || dy == 11) && ((dx+dz)&1 == 0) && rNorm > 0.82 {
+					continue
+				}
+				set(cx+dx, groundY+dy, cz+dz, b.sandstone)
+			}
+		}
+	}
+	set(cx, groundY+1, cz, b.seaLantern)
+}
+
+func buildPagoda(set blockSetter, cx, cz int, groundY int16, b blockPalette) {
+	fillPlaza(set, cx, cz, groundY, 9, b.stoneBricks)
+	for tier := range 4 {
+		baseY := groundY + int16(tier*5+1)
+		r := 5 - tier
+		for dy := range int16(4) {
+			for dx := -r; dx <= r; dx++ {
+				for dz := -r; dz <= r; dz++ {
+					if absInt(dx) < r && absInt(dz) < r {
+						continue
+					}
+					rid := b.redConc
+					if absInt(dx) == r && absInt(dz) == r {
+						rid = b.gold
+					}
+					set(cx+dx, baseY+dy, cz+dz, rid)
+				}
+			}
+		}
+		// Overhanging blue roof eaves
+		eave := r + 1
+		for dx := -eave; dx <= eave; dx++ {
+			for dz := -eave; dz <= eave; dz++ {
+				set(cx+dx, baseY+4, cz+dz, b.blueConc)
+			}
+		}
+	}
+	for dy := int16(21); dy <= 24; dy++ {
+		set(cx, groundY+dy, cz, b.gold)
+	}
+	set(cx, groundY+25, cz, b.seaLantern)
+}
+
+func buildTownFountain(set blockSetter, cx, cz int, groundY int16, b blockPalette) {
+	fillPlaza(set, cx, cz, groundY, 7, b.stoneBricks)
+	for dx := -3; dx <= 3; dx++ {
+		for dz := -3; dz <= 3; dz++ {
+			if absInt(dx) == 3 || absInt(dz) == 3 {
+				set(cx+dx, groundY+1, cz+dz, b.whiteConc)
+			} else {
+				set(cx+dx, groundY+1, cz+dz, b.water)
+			}
+		}
+	}
+	for dy := int16(1); dy <= 5; dy++ {
+		set(cx, groundY+dy, cz, b.stoneBricks)
+	}
+	set(cx, groundY+6, cz, b.seaLantern)
 }
 
 func buildSummitBeacon(set blockSetter, cx, cz int, groundY int16, b blockPalette) {

@@ -6,47 +6,39 @@
 			"planetId": "earth",
 			"lat": 48.8584,
 			"lon": 2.2945,
-			"kind": "eiffel_tower"
+			"kind": "eiffel_tower",
+			"cityStyle": "europe",
+			"cityRadius": 32
 		},
 		{
-			"id": "giza",
-			"name": "Giza (Great Pyramid)",
+			"id": "madrid",
+			"name": "Madrid (Puerta de Alcala)",
 			"planetId": "earth",
-			"lat": 29.9792,
-			"lon": 31.1342,
-			"kind": "pyramid"
+			"lat": 40.4168,
+			"lon": -3.7038,
+			"kind": "triumph_arch",
+			"cityStyle": "europe",
+			"cityRadius": 30
 		},
 		{
-			"id": "newyork",
-			"name": "New York (Statue of Liberty)",
+			"id": "london",
+			"name": "London (Big Ben)",
 			"planetId": "earth",
-			"lat": 40.6892,
-			"lon": -74.0445,
-			"kind": "statue_of_liberty"
+			"lat": 51.5007,
+			"lon": -0.1246,
+			"kind": "clock_tower",
+			"cityStyle": "europe",
+			"cityRadius": 32
 		},
 		{
-			"id": "tokyo",
-			"name": "Tokyo (Tokyo Tower)",
+			"id": "rome",
+			"name": "Rome (Colosseum)",
 			"planetId": "earth",
-			"lat": 35.6586,
-			"lon": 139.7454,
-			"kind": "tokyo_tower"
-		},
-		{
-			"id": "rio",
-			"name": "Rio de Janeiro (Christ the Redeemer)",
-			"planetId": "earth",
-			"lat": -22.9519,
-			"lon": -43.2105,
-			"kind": "christ_redeemer"
-		},
-		{
-			"id": "sydney",
-			"name": "Sydney (Opera House)",
-			"planetId": "earth",
-			"lat": -33.8568,
-			"lon": 151.2153,
-			"kind": "sydney_opera"
+			"lat": 41.8902,
+			"lon": 12.4922,
+			"kind": "colosseum",
+			"cityStyle": "europe",
+			"cityRadius": 30
 		},
 		{
 			"id": "moscow",
@@ -54,7 +46,79 @@
 			"planetId": "earth",
 			"lat": 55.7525,
 			"lon": 37.6231,
-			"kind": "kremlin"
+			"kind": "kremlin",
+			"cityStyle": "europe",
+			"cityRadius": 32
+		},
+		{
+			"id": "giza",
+			"name": "Giza & Cairo (Great Pyramid)",
+			"planetId": "earth",
+			"lat": 29.9792,
+			"lon": 31.1342,
+			"kind": "pyramid",
+			"cityStyle": "desert",
+			"cityRadius": 30
+		},
+		{
+			"id": "newyork",
+			"name": "New York (Statue of Liberty)",
+			"planetId": "earth",
+			"lat": 40.6892,
+			"lon": -74.0445,
+			"kind": "statue_of_liberty",
+			"cityStyle": "metro",
+			"cityRadius": 34
+		},
+		{
+			"id": "rio",
+			"name": "Rio de Janeiro (Christ the Redeemer)",
+			"planetId": "earth",
+			"lat": -22.9519,
+			"lon": -43.2105,
+			"kind": "christ_redeemer",
+			"cityStyle": "tropical",
+			"cityRadius": 30
+		},
+		{
+			"id": "tokyo",
+			"name": "Tokyo (Tokyo Tower)",
+			"planetId": "earth",
+			"lat": 35.6586,
+			"lon": 139.7454,
+			"kind": "tokyo_tower",
+			"cityStyle": "metro",
+			"cityRadius": 34
+		},
+		{
+			"id": "beijing",
+			"name": "Beijing (Temple Pagoda)",
+			"planetId": "earth",
+			"lat": 39.9042,
+			"lon": 116.4074,
+			"kind": "pagoda",
+			"cityStyle": "metro",
+			"cityRadius": 32
+		},
+		{
+			"id": "delhi",
+			"name": "New Delhi (India Gate)",
+			"planetId": "earth",
+			"lat": 28.6129,
+			"lon": 77.2295,
+			"kind": "triumph_arch",
+			"cityStyle": "desert",
+			"cityRadius": 30
+		},
+		{
+			"id": "sydney",
+			"name": "Sydney (Opera House)",
+			"planetId": "earth",
+			"lat": -33.8568,
+			"lon": 151.2153,
+			"kind": "sydney_opera",
+			"cityStyle": "metro",
+			"cityRadius": 30
 		},
 		{
 			"id": "everest",

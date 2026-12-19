@@ -1,0 +1,454 @@
+{
+	"landmarks": [
+		{
+			"id": "barcelona",
+			"name": "Barcelona",
+			"planetId": "earth",
+			"lat": 41.3851,
+			"lon": 2.1734,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 26
+		},
+		{
+			"id": "seville",
+			"name": "Seville",
+			"planetId": "earth",
+			"lat": 37.3891,
+			"lon": -5.9845,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 24
+		},
+		{
+			"id": "valencia",
+			"name": "Valencia",
+			"planetId": "earth",
+			"lat": 39.4699,
+			"lon": -0.3763,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 22
+		},
+		{
+			"id": "lisbon",
+			"name": "Lisbon",
+			"planetId": "earth",
+			"lat": 38.7223,
+			"lon": -9.1393,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 24
+		},
+		{
+			"id": "berlin",
+			"name": "Berlin",
+			"planetId": "earth",
+			"lat": 52.52,
+			"lon": 13.405,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 28
+		},
+		{
+			"id": "amsterdam",
+			"name": "Amsterdam",
+			"planetId": "earth",
+			"lat": 52.3676,
+			"lon": 4.9041,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 22
+		},
+		{
+			"id": "milan",
+			"name": "Milan",
+			"planetId": "earth",
+			"lat": 45.4642,
+			"lon": 9.19,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 24
+		},
+		{
+			"id": "vienna",
+			"name": "Vienna",
+			"planetId": "earth",
+			"lat": 48.2082,
+			"lon": 16.3738,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 24
+		},
+		{
+			"id": "prague",
+			"name": "Prague",
+			"planetId": "earth",
+			"lat": 50.0755,
+			"lon": 14.4378,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 22
+		},
+		{
+			"id": "warsaw",
+			"name": "Warsaw",
+			"planetId": "earth",
+			"lat": 52.2297,
+			"lon": 21.0122,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 26
+		},
+		{
+			"id": "stockholm",
+			"name": "Stockholm",
+			"planetId": "earth",
+			"lat": 59.3293,
+			"lon": 18.0686,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 24
+		},
+		{
+			"id": "athens",
+			"name": "Athens",
+			"planetId": "earth",
+			"lat": 37.9838,
+			"lon": 23.7275,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 24
+		},
+		{
+			"id": "istanbul",
+			"name": "Istanbul",
+			"planetId": "earth",
+			"lat": 41.0082,
+			"lon": 28.9784,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 28
+		},
+		{
+			"id": "kyiv",
+			"name": "Kyiv",
+			"planetId": "earth",
+			"lat": 50.4501,
+			"lon": 30.5234,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 26
+		},
+		{
+			"id": "spb",
+			"name": "Saint Petersburg",
+			"planetId": "earth",
+			"lat": 59.9311,
+			"lon": 30.3609,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 26
+		},
+		{
+			"id": "novosibirsk",
+			"name": "Novosibirsk",
+			"planetId": "earth",
+			"lat": 55.0084,
+			"lon": 82.9357,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 24
+		},
+		{
+			"id": "losangeles",
+			"name": "Los Angeles",
+			"planetId": "earth",
+			"lat": 34.0522,
+			"lon": -118.2437,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 28
+		},
+		{
+			"id": "sanfrancisco",
+			"name": "San Francisco",
+			"planetId": "earth",
+			"lat": 37.7749,
+			"lon": -122.4194,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 24
+		},
+		{
+			"id": "chicago",
+			"name": "Chicago",
+			"planetId": "earth",
+			"lat": 41.8781,
+			"lon": -87.6298,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 28
+		},
+		{
+			"id": "miami",
+			"name": "Miami",
+			"planetId": "earth",
+			"lat": 25.7617,
+			"lon": -80.1918,
+			"kind": "town_fountain",
+			"cityStyle": "tropical",
+			"cityRadius": 24
+		},
+		{
+			"id": "toronto",
+			"name": "Toronto",
+			"planetId": "earth",
+			"lat": 43.6532,
+			"lon": -79.3832,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 26
+		},
+		{
+			"id": "mexico",
+			"name": "Mexico City",
+			"planetId": "earth",
+			"lat": 19.4326,
+			"lon": -99.1332,
+			"kind": "town_fountain",
+			"cityStyle": "tropical",
+			"cityRadius": 28
+		},
+		{
+			"id": "bogota",
+			"name": "Bogota",
+			"planetId": "earth",
+			"lat": 4.711,
+			"lon": -74.0721,
+			"kind": "town_fountain",
+			"cityStyle": "tropical",
+			"cityRadius": 24
+		},
+		{
+			"id": "lima",
+			"name": "Lima",
+			"planetId": "earth",
+			"lat": -12.0464,
+			"lon": -77.0428,
+			"kind": "town_fountain",
+			"cityStyle": "desert",
+			"cityRadius": 24
+		},
+		{
+			"id": "saopaulo",
+			"name": "Sao Paulo",
+			"planetId": "earth",
+			"lat": -23.5505,
+			"lon": -46.6333,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 28
+		},
+		{
+			"id": "buenosaires",
+			"name": "Buenos Aires",
+			"planetId": "earth",
+			"lat": -34.6037,
+			"lon": -58.3816,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 28
+		},
+		{
+			"id": "santiago",
+			"name": "Santiago",
+			"planetId": "earth",
+			"lat": -33.4489,
+			"lon": -70.6693,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 24
+		},
+		{
+			"id": "casablanca",
+			"name": "Casablanca",
+			"planetId": "earth",
+			"lat": 33.5731,
+			"lon": -7.5898,
+			"kind": "town_fountain",
+			"cityStyle": "desert",
+			"cityRadius": 24
+		},
+		{
+			"id": "lagos",
+			"name": "Lagos",
+			"planetId": "earth",
+			"lat": 6.5244,
+			"lon": 3.3792,
+			"kind": "town_fountain",
+			"cityStyle": "tropical",
+			"cityRadius": 26
+		},
+		{
+			"id": "nairobi",
+			"name": "Nairobi",
+			"planetId": "earth",
+			"lat": -1.2921,
+			"lon": 36.8219,
+			"kind": "town_fountain",
+			"cityStyle": "tropical",
+			"cityRadius": 24
+		},
+		{
+			"id": "addisababa",
+			"name": "Addis Ababa",
+			"planetId": "earth",
+			"lat": 9.03,
+			"lon": 38.74,
+			"kind": "town_fountain",
+			"cityStyle": "desert",
+			"cityRadius": 24
+		},
+		{
+			"id": "capetown",
+			"name": "Cape Town",
+			"planetId": "earth",
+			"lat": -33.9249,
+			"lon": 18.4241,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 26
+		},
+		{
+			"id": "dubai",
+			"name": "Dubai",
+			"planetId": "earth",
+			"lat": 25.2048,
+			"lon": 55.2708,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 28
+		},
+		{
+			"id": "riyadh",
+			"name": "Riyadh",
+			"planetId": "earth",
+			"lat": 24.7136,
+			"lon": 46.6753,
+			"kind": "town_fountain",
+			"cityStyle": "desert",
+			"cityRadius": 26
+		},
+		{
+			"id": "mumbai",
+			"name": "Mumbai",
+			"planetId": "earth",
+			"lat": 19.076,
+			"lon": 72.8777,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 28
+		},
+		{
+			"id": "bengaluru",
+			"name": "Bengaluru",
+			"planetId": "earth",
+			"lat": 12.9716,
+			"lon": 77.5946,
+			"kind": "town_fountain",
+			"cityStyle": "tropical",
+			"cityRadius": 24
+		},
+		{
+			"id": "bangkok",
+			"name": "Bangkok",
+			"planetId": "earth",
+			"lat": 13.7563,
+			"lon": 100.5018,
+			"kind": "town_fountain",
+			"cityStyle": "tropical",
+			"cityRadius": 28
+		},
+		{
+			"id": "singapore",
+			"name": "Singapore",
+			"planetId": "earth",
+			"lat": 1.3521,
+			"lon": 103.8198,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 24
+		},
+		{
+			"id": "jakarta",
+			"name": "Jakarta",
+			"planetId": "earth",
+			"lat": -6.2088,
+			"lon": 106.8456,
+			"kind": "town_fountain",
+			"cityStyle": "tropical",
+			"cityRadius": 26
+		},
+		{
+			"id": "shanghai",
+			"name": "Shanghai",
+			"planetId": "earth",
+			"lat": 31.2304,
+			"lon": 121.4737,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 30
+		},
+		{
+			"id": "hongkong",
+			"name": "Hong Kong",
+			"planetId": "earth",
+			"lat": 22.3193,
+			"lon": 114.1694,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 26
+		},
+		{
+			"id": "seoul",
+			"name": "Seoul",
+			"planetId": "earth",
+			"lat": 37.5665,
+			"lon": 126.978,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 28
+		},
+		{
+			"id": "osaka",
+			"name": "Osaka",
+			"planetId": "earth",
+			"lat": 34.6937,
+			"lon": 135.5023,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 24
+		},
+		{
+			"id": "melbourne",
+			"name": "Melbourne",
+			"planetId": "earth",
+			"lat": -37.8136,
+			"lon": 144.9631,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 26
+		},
+		{
+			"id": "auckland",
+			"name": "Auckland",
+			"planetId": "earth",
+			"lat": -36.8485,
+			"lon": 174.7633,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 24
+		}
+	]
+}
