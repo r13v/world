@@ -1,0 +1,22 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "world:space_dog",
+			"materials": {
+				"default": "entity_alphablend"
+			},
+			"textures": {
+				"default": "textures/entity/space_dog"
+			},
+			"geometry": {
+				"default": "geometry.world_space_dog"
+			},
+			"render_controllers": ["controller.render.world_mob"],
+			"spawn_egg": {
+				"base_color": "#f4c98b",
+				"overlay_color": "#5ae8ff"
+			}
+		}
+	}
+}

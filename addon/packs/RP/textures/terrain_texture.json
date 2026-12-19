@@ -12,6 +12,9 @@
 		},
 		"world_venus_sulfur_ore": {
 			"textures": ["textures/blocks/venus_sulfur_ore"]
+		},
+		"world_oxygen_generator": {
+			"textures": ["textures/blocks/oxygen_generator"]
 		}
 	}
 }

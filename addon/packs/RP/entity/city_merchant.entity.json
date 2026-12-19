@@ -1,0 +1,22 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "world:city_merchant",
+			"materials": {
+				"default": "entity_alphatest"
+			},
+			"textures": {
+				"default": "textures/entity/city_merchant"
+			},
+			"geometry": {
+				"default": "geometry.world_city_merchant"
+			},
+			"render_controllers": ["controller.render.world_mob"],
+			"spawn_egg": {
+				"base_color": "#2f6cb0",
+				"overlay_color": "#f5d142"
+			}
+		}
+	}
+}

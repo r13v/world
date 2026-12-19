@@ -1,0 +1,19 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "world:craft_dog_whistle"
+		},
+		"tags": ["crafting_table"],
+		"pattern": [" I ", "IBI", " I "],
+		"key": {
+			"I": { "item": "minecraft:iron_ingot" },
+			"B": { "item": "minecraft:bone" }
+		},
+		"result": {
+			"item": "world:dog_whistle",
+			"count": 1
+		},
+		"unlock": [{ "item": "minecraft:bone" }]
+	}
+}

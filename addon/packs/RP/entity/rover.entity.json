@@ -1,0 +1,22 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "world:rover",
+			"materials": {
+				"default": "entity_alphatest"
+			},
+			"textures": {
+				"default": "textures/entity/rover"
+			},
+			"geometry": {
+				"default": "geometry.world_rover"
+			},
+			"render_controllers": ["controller.render.world_mob"],
+			"spawn_egg": {
+				"base_color": "#d8dee9",
+				"overlay_color": "#ff8822"
+			}
+		}
+	}
+}

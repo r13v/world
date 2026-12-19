@@ -19,6 +19,7 @@ export interface AtmosphereComponent {
 	oxygen: number
 	maxOxygen: number
 	hasSuit: boolean
+	inOxygenZone: boolean
 	suffocating: boolean
 	suffocationTickAccum: number
 	heatTickAccum: number

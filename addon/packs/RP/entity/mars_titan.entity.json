@@ -1,0 +1,22 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "world:mars_titan",
+			"materials": {
+				"default": "entity_alphatest"
+			},
+			"textures": {
+				"default": "textures/entity/mars_titan"
+			},
+			"geometry": {
+				"default": "geometry.world_mars_titan"
+			},
+			"render_controllers": ["controller.render.world_mob"],
+			"spawn_egg": {
+				"base_color": "#7b1818",
+				"overlay_color": "#ffaa22"
+			}
+		}
+	}
+}

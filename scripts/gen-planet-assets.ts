@@ -617,12 +617,20 @@ function generateItemIcons(): {
 	marsCrystal: Buffer
 	sulfurCrystal: Buffer
 	worldMap: Buffer
+	jetpack: Buffer
+	miningLaser: Buffer
+	gravitySword: Buffer
+	roverPlacer: Buffer
+	dogWhistle: Buffer
 } {
 	const p: Record<string, [number, number, number, number]> = {
 		".": [0, 0, 0, 0],
 		W: [238, 242, 248, 255],
 		R: [216, 46, 46, 255],
 		B: [46, 152, 224, 255],
+		C: [72, 236, 255, 255],
+		P: [176, 78, 248, 255],
+		O: [245, 134, 42, 255],
 		G: [82, 88, 102, 255],
 		D: [24, 30, 44, 255],
 		E: [54, 224, 132, 255],
@@ -805,6 +813,116 @@ function generateItemIcons(): {
 		p,
 	)
 
+	const jetpack = renderPixelIcon(
+		[
+			"................",
+			"...WWW....WWW...",
+			"..WGGGW..WGGGW..",
+			"..WGCGWDDWGCGW..",
+			"..WGGGWGGWGGGW..",
+			"..WGGGWCCWGGGW..",
+			"..WGGGWGGWGGGW..",
+			"..WRRRWGGWRRRW..",
+			"..WGGGWDDWGGGW..",
+			"..WGGGW..WGGGW..",
+			"...DDD....DDD...",
+			"...OOO....OOO...",
+			"...OYO....OYO...",
+			"....Y......Y....",
+			"................",
+			"................",
+		],
+		p,
+	)
+
+	const miningLaser = renderPixelIcon(
+		[
+			"................",
+			"...........CCC..",
+			"..........CWWC..",
+			".........CRRC...",
+			"........GRRG....",
+			".......GWWG.....",
+			"......GGGG......",
+			".....GDDG.......",
+			"....GRRG........",
+			"...GDDG.........",
+			"..GDDG..........",
+			"..DDG...........",
+			"..DD............",
+			"................",
+			"................",
+			"................",
+		],
+		p,
+	)
+
+	const gravitySword = renderPixelIcon(
+		[
+			".............PP.",
+			"............PWP.",
+			"...........PWPP.",
+			"..........PWPP..",
+			".........PWPP...",
+			"........PWPP....",
+			".......PWPP.....",
+			"......PWPP......",
+			"....CCWPP.......",
+			"...CPWCC........",
+			"....GDC.........",
+			"...GDG..........",
+			"..GDG...........",
+			".PPP............",
+			".PP.............",
+			"................",
+		],
+		p,
+	)
+
+	const roverPlacer = renderPixelIcon(
+		[
+			"................",
+			"................",
+			"......CC........",
+			".......G........",
+			"....WWWWWW......",
+			"...WCCCCCCW.....",
+			"..WWWWWWWWWW....",
+			".OOOOOOOOOOOO...",
+			".OOWWWWWWWWOO...",
+			".GGGGGGGGGGGG...",
+			".DDG..DDG..DDG..",
+			".DDD..DDD..DDD..",
+			"..D....D....D...",
+			"................",
+			"................",
+			"................",
+		],
+		p,
+	)
+
+	const dogWhistle = renderPixelIcon(
+		[
+			"................",
+			"................",
+			"................",
+			".........WWWW...",
+			"........WCCCCW..",
+			".......WCCWWCW..",
+			"...WWWWWCCCCW...",
+			"..WGGGGWWWWW....",
+			"..WGGGGGWW......",
+			"..WGGDW.........",
+			"...WWW..........",
+			"................",
+			"................",
+			"................",
+			"................",
+			"................",
+		],
+		p,
+	)
+
 	return {
 		rocketPlacer,
 		flightComputer,
@@ -814,6 +932,11 @@ function generateItemIcons(): {
 		marsCrystal,
 		sulfurCrystal,
 		worldMap,
+		jetpack,
+		miningLaser,
+		gravitySword,
+		roverPlacer,
+		dogWhistle,
 	}
 }
 
@@ -1133,12 +1256,46 @@ function generateOreBlockTexture(
 	return encodeRgbaPng(size, size, rgba)
 }
 
+function generateOxygenGeneratorTexture(): Buffer {
+	const size = 16
+	const rgba = new Uint8Array(size * size * 4)
+	for (let y = 0; y < size; y += 1) {
+		for (let x = 0; x < size; x += 1) {
+			const idx = (y * size + x) * 4
+			const border = x <= 1 || x >= 14 || y <= 1 || y >= 14
+			const core = x >= 4 && x <= 11 && y >= 4 && y <= 11
+			const cross = core && (x === 7 || x === 8 || y === 7 || y === 8)
+			let r = 132
+			let g = 148
+			let b = 168
+			if (border) {
+				r = 74
+				g = 86
+				b = 104
+			} else if (cross) {
+				r = 220
+				g = 252
+				b = 255
+			} else if (core) {
+				r = 56
+				g = 224
+				b = 252
+			}
+			rgba[idx] = r
+			rgba[idx + 1] = g
+			rgba[idx + 2] = b
+			rgba[idx + 3] = 255
+		}
+	}
+	return encodeRgbaPng(size, size, rgba)
+}
+
 function generateSwatchTexture(
 	swatches: [
-		[number, number, number],
-		[number, number, number],
-		[number, number, number],
-		[number, number, number],
+		[number, number, number, number?],
+		[number, number, number, number?],
+		[number, number, number, number?],
+		[number, number, number, number?],
 	],
 ): Buffer {
 	const width = 64
@@ -1147,12 +1304,13 @@ function generateSwatchTexture(
 	for (let y = 0; y < height; y += 1) {
 		for (let x = 0; x < width; x += 1) {
 			const idx = (y * width + x) * 4
-			const [r, g, b] = swatches[Math.min(3, Math.floor(x / 16))] ?? swatches[0]
+			const [r, g, b, a = 255] =
+				swatches[Math.min(3, Math.floor(x / 16))] ?? swatches[0]
 			const shade = 0.88 + 0.12 * Math.sin(((x % 16) + y) * 0.45)
 			rgba[idx] = Math.min(255, Math.round(r * shade))
 			rgba[idx + 1] = Math.min(255, Math.round(g * shade))
 			rgba[idx + 2] = Math.min(255, Math.round(b * shade))
-			rgba[idx + 3] = 255
+			rgba[idx + 3] = a
 		}
 	}
 	return encodeRgbaPng(width, height, rgba)
@@ -1161,6 +1319,7 @@ function generateSwatchTexture(
 function makeMobGeo(
 	identifier: string,
 	cubes: Pick<CubeDef, "origin" | "size" | "uv">[],
+	bounds = { width: 3, height: 3, offsetY: 1.2 },
 ): object {
 	return {
 		format_version: "1.12.0",
@@ -1170,9 +1329,9 @@ function makeMobGeo(
 					identifier,
 					texture_width: 64,
 					texture_height: 16,
-					visible_bounds_width: 3,
-					visible_bounds_height: 3,
-					visible_bounds_offset: [0, 1.2, 0],
+					visible_bounds_width: bounds.width,
+					visible_bounds_height: bounds.height,
+					visible_bounds_offset: [0, bounds.offsetY, 0],
 				},
 				bones: [{ name: "root", pivot: [0, 0, 0], cubes }],
 			},
@@ -1241,6 +1400,124 @@ function generateMobAssets() {
 		[255, 255, 230],
 	])
 
+	const roverGeo = makeMobGeo(
+		"geometry.world_rover",
+		[
+			// Main chassis & orange bumper
+			{ origin: [-11, 5, -16], size: [22, 6, 32], uv: c0 },
+			{ origin: [-12, 6, -17], size: [24, 3, 4], uv: c1 },
+			{ origin: [-12, 6, 13], size: [24, 3, 4], uv: c1 },
+			// Twin seats + steering console
+			{ origin: [-9, 11, -3], size: [7, 5, 8], uv: c2 },
+			{ origin: [2, 11, -3], size: [7, 5, 8], uv: c2 },
+			{ origin: [-8, 11, -11], size: [16, 4, 4], uv: c2 },
+			// Roll cage + comms dish + solar rear deck
+			{ origin: [-10, 11, 8], size: [2, 11, 2], uv: c0 },
+			{ origin: [8, 11, 8], size: [2, 11, 2], uv: c0 },
+			{ origin: [-10, 21, 8], size: [20, 2, 2], uv: c1 },
+			{ origin: [-9, 11, 9], size: [18, 2, 7], uv: c3 },
+			{ origin: [-3, 23, 7], size: [6, 5, 2], uv: c3 },
+			// Headlights
+			{ origin: [-9, 8, -18], size: [4, 2, 1], uv: c3 },
+			{ origin: [5, 8, -18], size: [4, 2, 1], uv: c3 },
+			// 6 chunky off-road wheels
+			{ origin: [-15, 0, -14], size: [4, 8, 8], uv: c2 },
+			{ origin: [11, 0, -14], size: [4, 8, 8], uv: c2 },
+			{ origin: [-15, 0, -4], size: [4, 8, 8], uv: c2 },
+			{ origin: [11, 0, -4], size: [4, 8, 8], uv: c2 },
+			{ origin: [-15, 0, 6], size: [4, 8, 8], uv: c2 },
+			{ origin: [11, 0, 6], size: [4, 8, 8], uv: c2 },
+		],
+		{ width: 4, height: 3, offsetY: 1.2 },
+	)
+	const roverTex = generateSwatchTexture([
+		[224, 230, 238],
+		[242, 126, 36],
+		[46, 54, 68],
+		[72, 224, 255],
+	])
+
+	const spaceDogGeo = makeMobGeo("geometry.world_space_dog", [
+		// Body & white space vest
+		{ origin: [-4, 5, -6], size: [8, 6, 13], uv: c0 },
+		{ origin: [-4.5, 6, -3], size: [9, 5, 7], uv: c1 },
+		// 4 legs
+		{ origin: [-3.5, 0, -5], size: [2.5, 5, 2.5], uv: c0 },
+		{ origin: [1, 0, -5], size: [2.5, 5, 2.5], uv: c0 },
+		{ origin: [-3.5, 0, 4], size: [2.5, 5, 2.5], uv: c0 },
+		{ origin: [1, 0, 4], size: [2.5, 5, 2.5], uv: c0 },
+		// Tail
+		{ origin: [-1, 9, 7], size: [2, 5, 2], uv: c0 },
+		// Head + snout + ears
+		{ origin: [-3.5, 9, -11], size: [7, 6, 6], uv: c0 },
+		{ origin: [-2, 9.5, -13.5], size: [4, 3, 3], uv: c2 },
+		{ origin: [-3.5, 15, -8.5], size: [2, 2.5, 1.5], uv: c2 },
+		{ origin: [1.5, 15, -8.5], size: [2, 2.5, 1.5], uv: c2 },
+		// Translucent glass space helmet
+		{ origin: [-5, 8, -14.5], size: [10, 10, 10], uv: c3 },
+	])
+	const spaceDogTex = generateSwatchTexture([
+		[226, 168, 96],
+		[242, 246, 252],
+		[84, 58, 42],
+		[112, 236, 255, 118],
+	])
+
+	const marsTitanGeo = makeMobGeo(
+		"geometry.world_mars_titan",
+		[
+			// Massive legs
+			{ origin: [-11, 0, -5], size: [8, 18, 10], uv: c0 },
+			{ origin: [3, 0, -5], size: [8, 18, 10], uv: c0 },
+			// Armored torso & glowing molten core
+			{ origin: [-13, 18, -8], size: [26, 22, 16], uv: c1 },
+			{ origin: [-5, 24, -9], size: [10, 10, 2], uv: c3 },
+			// Pauldrons & giant fists
+			{ origin: [-22, 28, -7], size: [9, 12, 14], uv: c0 },
+			{ origin: [13, 28, -7], size: [9, 12, 14], uv: c0 },
+			{ origin: [-21, 12, -5], size: [8, 16, 10], uv: c2 },
+			{ origin: [13, 12, -5], size: [8, 16, 10], uv: c2 },
+			// Horned boss head + glowing visor
+			{ origin: [-7, 40, -7], size: [14, 13, 14], uv: c1 },
+			{ origin: [-5, 45, -8], size: [10, 3, 2], uv: c3 },
+			{ origin: [-10, 51, -2], size: [3, 6, 3], uv: c2 },
+			{ origin: [7, 51, -2], size: [3, 6, 3], uv: c2 },
+		],
+		{ width: 5, height: 5, offsetY: 2.2 },
+	)
+	const marsTitanTex = generateSwatchTexture([
+		[118, 32, 28],
+		[164, 52, 34],
+		[58, 24, 24],
+		[255, 198, 44],
+	])
+
+	const cityMerchantGeo = makeMobGeo("geometry.world_city_merchant", [
+		// Boots & trousers
+		{ origin: [-4, 0, -2], size: [3.5, 11, 4], uv: c2 },
+		{ origin: [0.5, 0, -2], size: [3.5, 11, 4], uv: c2 },
+		// Explorer coat & gold scarf
+		{ origin: [-4.5, 11, -3], size: [9, 12, 6], uv: c0 },
+		{ origin: [-5, 21, -3.5], size: [10, 2.5, 7], uv: c3 },
+		// Backpack
+		{ origin: [-3.5, 13, 3], size: [7, 8, 3.5], uv: c2 },
+		// Arms
+		{ origin: [-7.5, 12, -2], size: [3, 11, 4], uv: c0 },
+		{ origin: [4.5, 12, -2], size: [3, 11, 4], uv: c0 },
+		// Head + eyes + explorer hat
+		{ origin: [-4, 23, -4], size: [8, 8, 8], uv: c1 },
+		{ origin: [-2.5, 26.5, -4.4], size: [1.5, 1.5, 0.6], uv: c2 },
+		{ origin: [1, 26.5, -4.4], size: [1.5, 1.5, 0.6], uv: c2 },
+		{ origin: [-5, 30, -5], size: [10, 2, 10], uv: c3 },
+		{ origin: [-4, 32, -4], size: [8, 2.5, 8], uv: c0 },
+	])
+	const cityMerchantTex = generateSwatchTexture([
+		[44, 108, 178],
+		[242, 206, 174],
+		[84, 62, 46],
+		[244, 204, 58],
+	])
+
 	return {
 		lunarWalkerGeo,
 		lunarWalkerTex,
@@ -1248,6 +1525,14 @@ function generateMobAssets() {
 		marsStalkerTex,
 		venusWispGeo,
 		venusWispTex,
+		roverGeo,
+		roverTex,
+		spaceDogGeo,
+		spaceDogTex,
+		marsTitanGeo,
+		marsTitanTex,
+		cityMerchantGeo,
+		cityMerchantTex,
 	}
 }
 
@@ -1271,6 +1556,22 @@ await writeFile(
 await writeFile(
 	path.join(MODELS_DIR, "venus_wisp.geo.json"),
 	`${JSON.stringify(mobs.venusWispGeo)}\n`,
+)
+await writeFile(
+	path.join(MODELS_DIR, "rover.geo.json"),
+	`${JSON.stringify(mobs.roverGeo)}\n`,
+)
+await writeFile(
+	path.join(MODELS_DIR, "space_dog.geo.json"),
+	`${JSON.stringify(mobs.spaceDogGeo)}\n`,
+)
+await writeFile(
+	path.join(MODELS_DIR, "mars_titan.geo.json"),
+	`${JSON.stringify(mobs.marsTitanGeo)}\n`,
+)
+await writeFile(
+	path.join(MODELS_DIR, "city_merchant.geo.json"),
+	`${JSON.stringify(mobs.cityMerchantGeo)}\n`,
 )
 await writeFile(
 	path.join(MODELS_DIR, "world_map.geo.json"),
@@ -1303,6 +1604,13 @@ await writeFile(
 	mobs.marsStalkerTex,
 )
 await writeFile(path.join(TEXTURES_DIR, "venus_wisp.png"), mobs.venusWispTex)
+await writeFile(path.join(TEXTURES_DIR, "rover.png"), mobs.roverTex)
+await writeFile(path.join(TEXTURES_DIR, "space_dog.png"), mobs.spaceDogTex)
+await writeFile(path.join(TEXTURES_DIR, "mars_titan.png"), mobs.marsTitanTex)
+await writeFile(
+	path.join(TEXTURES_DIR, "city_merchant.png"),
+	mobs.cityMerchantTex,
+)
 await writeFile(
 	path.join(TEXTURES_DIR, "world_map.png"),
 	await generateWorldMapTexture(),
@@ -1319,6 +1627,10 @@ await writeFile(
 await writeFile(
 	path.join(BLOCK_TEXTURES_DIR, "venus_sulfur_ore.png"),
 	generateOreBlockTexture([62, 58, 66], [248, 224, 52], 37),
+)
+await writeFile(
+	path.join(BLOCK_TEXTURES_DIR, "oxygen_generator.png"),
+	generateOxygenGeneratorTexture(),
 )
 
 const icons = generateItemIcons()
@@ -1351,6 +1663,23 @@ await writeFile(
 	icons.sulfurCrystal,
 )
 await writeFile(path.join(ITEM_TEXTURES_DIR, "world_map.png"), icons.worldMap)
+await writeFile(path.join(ITEM_TEXTURES_DIR, "jetpack.png"), icons.jetpack)
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "mining_laser.png"),
+	icons.miningLaser,
+)
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "gravity_sword.png"),
+	icons.gravitySword,
+)
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "rover_placer.png"),
+	icons.roverPlacer,
+)
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "dog_whistle.png"),
+	icons.dogWhistle,
+)
 
 const iconPng = generatePackIcon()
 await writeFile(path.join(BP_DIR, "pack_icon.png"), iconPng)
@@ -1375,18 +1704,29 @@ async function generateLangFiles(): Promise<void> {
 		"entity.world:lunar_walker.name=Lunar Walker",
 		"entity.world:mars_stalker.name=Martian Stalker",
 		"entity.world:venus_wisp.name=Venusian Wisp",
+		"entity.world:rover.name=Space Rover",
+		"entity.world:space_dog.name=Space Dog",
+		"entity.world:mars_titan.name=Martian Titan",
+		"entity.world:city_merchant.name=City Souvenir Merchant",
 		"action.interact.world_board_rocket=Board Rocket",
+		"action.interact.world_board_rover=Drive Space Rover",
 		"item.world:rocket_placer.name=Deployable Rocket",
 		"item.world:flight_computer.name=Flight Computer",
 		"item.world:space_helmet.name=Space Suit Helmet",
 		"item.world:space_remote.name=Space Navigation Remote",
 		"item.world:world_map.name=World Map of Earth",
+		"item.world:jetpack.name=Space Jetpack",
+		"item.world:mining_laser.name=3x3 Mining Laser",
+		"item.world:gravity_sword.name=Gravity Sword",
+		"item.world:rover_placer.name=2-Seat Space Rover",
+		"item.world:dog_whistle.name=Space Dog Whistle",
 		"item.world:titanium_ingot.name=Lunar Titanium Ingot",
 		"item.world:mars_crystal.name=Martian Crimson Crystal",
 		"item.world:sulfur_crystal.name=Venusian Sulfur Crystal",
 		"tile.world:lunar_titanium_ore.name=Lunar Titanium Ore",
 		"tile.world:mars_crimson_ore.name=Martian Crimson Ore",
 		"tile.world:venus_sulfur_ore.name=Venusian Sulfur Ore",
+		"tile.world:oxygen_generator.name=Oxygen Dome Generator",
 		"world.planet.earth=Earth",
 		"world.planet.moon=Moon",
 		"world.planet.mars=Mars",
@@ -1454,6 +1794,69 @@ async function generateLangFiles(): Promise<void> {
 		"world.dir.SW=SW",
 		"world.dir.W=W",
 		"world.dir.NW=NW",
+		"world.ui.btn.minigames=Minigames & Events",
+		"world.ui.btn.adventures=ISS, Boss Raid & Space Dog",
+		"world.ui.minigames.title=Multiplayer Minigames",
+		"world.ui.minigames.body=Play together with friends on Earth and Mars:",
+		"world.ui.minigames.hide_seek=Start City Hide-and-Seek",
+		"world.ui.minigames.race_everest=Race to Mount Everest",
+		"world.ui.minigames.race_olympus=Race to Olympus Mons (Mars)",
+		"world.ui.minigames.meteor=Drop Supply Meteorite Nearby",
+		"world.ui.minigames.stop=Stop Active Minigame",
+		"world.ui.adv.title=Space Adventures",
+		"world.ui.adv.body=Visit the ISS, summon the Martian Titan boss, or call your Space Dog:",
+		"world.ui.adv.iss=Fly to ISS Orbital Station",
+		"world.ui.adv.titan=Summon Martian Titan Boss (Mars)",
+		"world.ui.adv.dog=Call Space Dog Companion",
+		"world.ui.adv.gadgets=Grant M8 Gadgets Pack (Creative/Test)",
+		"world.title.traveler=Traveler",
+		"world.title.astronaut=Astronaut",
+		"world.title.captain=Space Captain",
+		"world.msg.passport_reward=%1 unlocked title [%2] and earned %3!",
+		"world.msg.o2_placed=Oxygen Generator active! Breathable dome radius: 25 blocks.",
+		"world.msg.o2_removed=Oxygen Generator deactivated.",
+		"world.msg.rover_deployed=2-Seat Space Rover deployed! Hop in — seat 1 drives, seat 2 is for a friend!",
+		"world.msg.dog_summoned=Your Space Dog is here! Interact to toggle Sit/Follow — it teleports between planets with you!",
+		"world.msg.dog_sit=Space Dog is waiting here.",
+		"world.msg.dog_follow=Space Dog is following you!",
+		"world.msg.iss_welcome=Welcome aboard the ISS Orbital Station! Look out the glass dome at the planets!",
+		"world.msg.meteor_incoming=METEORITE DROP on %5! Glowing crate landed %1 blocks %2 (%3, %4)!",
+		"world.msg.meteor_no_spot=Too close to a city or oxygen base to drop a meteorite safely (>45 blocks required).",
+		"world.msg.titan_spawned=BOSS RAID! The Martian Titan has awakened! Defeat it for the Gravity Sword!",
+		"world.msg.titan_shockwave=Martian Titan unleashes a Gravity Shockwave!",
+		"world.msg.titan_defeated=VICTORY! Martian Titan defeated! Grab the Gravity Sword!",
+		"world.msg.titan_need_mars=Travel to Mars first to summon the Martian Titan!",
+		"world.msg.mg_need_2=Need at least 2 players online for Hide-and-Seek (solo radar practice started!).",
+		"world.msg.hs_start=HIDE-AND-SEEK in %1! %2 is the Seeker — everyone else has 20s to hide!",
+		"world.msg.hs_hunt=GO! %1 is hunting with Hot/Cold radar!",
+		"world.msg.hs_caught=%1 found %2! (%3 left)",
+		"world.msg.hs_win=HIDE-AND-SEEK OVER! %1 found everyone!",
+		"world.msg.race_start=PEAK RACE to %1! First player to reach the summit wins!",
+		"world.msg.race_win=CHAMPION! %1 reached the summit of %2 first!",
+		"world.msg.mg_stopped=Minigame stopped.",
+		"world.radar.burning=RADAR: BURNING HOT! (%1m)",
+		"world.radar.hot=RADAR: HOT! (%1m)",
+		"world.radar.warm=RADAR: Warm (%1m)",
+		"world.radar.cold=RADAR: Cold (%1m)",
+		"world.radar.freezing=RADAR: Freezing (%1m)",
+		"world.merchant.role.baker=Baker",
+		"world.merchant.role.master=Craftsman",
+		"world.merchant.role.captain=Captain",
+		"world.merchant.role.watchmaker=Watchmaker",
+		"world.merchant.role.astronomer=Astronomer",
+		"world.merchant.role.explorer=Explorer",
+		"world.merchant.body=Welcome to %1! Trade emeralds or space crystals for unique gear:",
+		"world.merchant.offer.food=Local Gourmet Box (4 Golden Carrots) — 1 Emerald",
+		"world.merchant.offer.firework=Festival Fireworks x16 — 1 Emerald",
+		"world.merchant.offer.o2=Oxygen Dome Generator — 2 Emeralds",
+		"world.merchant.offer.dog=Space Dog Whistle — 2 Emeralds",
+		"world.merchant.offer.jetpack=Space Jetpack — 4 Emeralds",
+		"world.merchant.offer.rover=2-Seat Space Rover — 4 Emeralds",
+		"world.merchant.offer.laser=3x3 Mining Laser — 3 Mars Crystals",
+		"world.merchant.bought=Trade complete! Received: %1",
+		"world.merchant.need_item=You need %1x %2 for this trade!",
+		"world.item.emerald=Emerald",
+		"world.item.mars_crystal=Martian Crystal",
 	]
 
 	const ruLines = [
@@ -1466,18 +1869,29 @@ async function generateLangFiles(): Promise<void> {
 		"entity.world:lunar_walker.name=Лунный страж",
 		"entity.world:mars_stalker.name=Марсианский охотник",
 		"entity.world:venus_wisp.name=Венерианский дух",
+		"entity.world:rover.name=Космо-ровер",
+		"entity.world:space_dog.name=Космо-пёс",
+		"entity.world:mars_titan.name=Марсианский Титан",
+		"entity.world:city_merchant.name=Городской торговец",
 		"action.interact.world_board_rocket=Сесть в ракету",
+		"action.interact.world_board_rover=Сесть в Космо-ровер",
 		"item.world:rocket_placer.name=Космическая ракета",
 		"item.world:flight_computer.name=Бортовой компьютер",
 		"item.world:space_helmet.name=Космический шлем",
 		"item.world:space_remote.name=Пульт навигации",
 		"item.world:world_map.name=Карта мира Земли",
+		"item.world:jetpack.name=Космический джетпак",
+		"item.world:mining_laser.name=Лазер-бур 3×3",
+		"item.world:gravity_sword.name=Грави-меч",
+		"item.world:rover_placer.name=Двухместный Ровер",
+		"item.world:dog_whistle.name=Свисток Космо-пса",
 		"item.world:titanium_ingot.name=Лунный титановый слиток",
 		"item.world:mars_crystal.name=Марсианский кристалл",
 		"item.world:sulfur_crystal.name=Венерианский кристалл серы",
 		"tile.world:lunar_titanium_ore.name=Лунная титановая руда",
 		"tile.world:mars_crimson_ore.name=Марсианская багровая руда",
 		"tile.world:venus_sulfur_ore.name=Венерианская серная руда",
+		"tile.world:oxygen_generator.name=Генератор кислорода",
 		"world.planet.earth=Земля",
 		"world.planet.moon=Луна",
 		"world.planet.mars=Марс",
@@ -1545,6 +1959,69 @@ async function generateLangFiles(): Promise<void> {
 		"world.dir.SW=ЮЗ",
 		"world.dir.W=З",
 		"world.dir.NW=СЗ",
+		"world.ui.btn.minigames=Мини-игры и События",
+		"world.ui.btn.adventures=МКС, Босс-рейд и Космо-пёс",
+		"world.ui.minigames.title=Мини-игры для друзей",
+		"world.ui.minigames.body=Играйте вместе на Земле и Марсе:",
+		"world.ui.minigames.hide_seek=Прятки в городе (Горячо/Холодно)",
+		"world.ui.minigames.race_everest=Гонка на вершину Эвереста",
+		"world.ui.minigames.race_olympus=Гонка на Олимп (Марс)",
+		"world.ui.minigames.meteor=Вызвать падение метеорита рядом",
+		"world.ui.minigames.stop=Остановить мини-игру",
+		"world.ui.adv.title=Космические приключения",
+		"world.ui.adv.body=Станция МКС, рейд на Марсианского Титана и верный Космо-пёс:",
+		"world.ui.adv.iss=Полететь на станцию МКС (Орбита)",
+		"world.ui.adv.titan=Призвать Марсианского Титана (Марс)",
+		"world.ui.adv.dog=Позвать Космо-пса",
+		"world.ui.adv.gadgets=Выдать гаджеты M8 (Джетпак, Ровер, Лазер, O2)",
+		"world.title.traveler=Путешественник",
+		"world.title.astronaut=Астронавт",
+		"world.title.captain=Космо-капитан",
+		"world.msg.passport_reward=%1 получил титул [%2] и награду: %3!",
+		"world.msg.o2_placed=Генератор кислорода включён! Купол дыхания: 25 блоков.",
+		"world.msg.o2_removed=Генератор кислорода отключён.",
+		"world.msg.rover_deployed=Двухместный Ровер готов! 1-е место рулит, 2-е — для друга!",
+		"world.msg.dog_summoned=Космо-пёс прибежал! Нажми по нему (Сидеть/Идти) — он летает по планетам с тобой!",
+		"world.msg.dog_sit=Космо-пёс ждёт на месте.",
+		"world.msg.dog_follow=Космо-пёс бежит за тобой!",
+		"world.msg.iss_welcome=Добро пожаловать на станцию МКС! Смотри на планеты через панорамный купол!",
+		"world.msg.meteor_incoming=ПАДЕНИЕ МЕТЕОРИТА (%5)! Капсула с лутом упала в %1 бл. на %2 (%3, %4)!",
+		"world.msg.meteor_no_spot=Слишком близко к городу или базе кислорода (нужно >45 блоков для безопасности).",
+		"world.msg.titan_spawned=БОСС-РЕЙД! Пробудился Марсианский Титан! Победи его ради Грави-меча!",
+		"world.msg.titan_shockwave=Марсианский Титан пускает гравитационную волну!",
+		"world.msg.titan_defeated=ПОБЕДА! Марсианский Титан повержен! Забирай Грави-меч!",
+		"world.msg.titan_need_mars=Сначала прилети на Марс, чтобы призвать Марсианского Титана!",
+		"world.msg.mg_need_2=Для Пряток нужно минимум 2 игрока (запущен тренировочный радар!).",
+		"world.msg.hs_start=ПРЯТКИ в городе %1! Водит: %2 — у остальных 20 секунд, чтобы спрятаться!",
+		"world.msg.hs_hunt=ВРЕМЯ ВЫШЛО! %1 начинает поиск с радаром Горячо/Холодно!",
+		"world.msg.hs_caught=%1 нашёл игрока %2! (осталось: %3)",
+		"world.msg.hs_win=ПРЯТКИ ЗАВЕРШЕНЫ! %1 нашёл всех!",
+		"world.msg.race_start=ГОНКА НА ВЕРШИНУ %1! Кто первым поднимется на пик — победит!",
+		"world.msg.race_win=ЧЕМПИОН! %1 первым покорил вершину %2!",
+		"world.msg.mg_stopped=Мини-игра остановлена.",
+		"world.radar.burning=РАДАР: ОЧЕНЬ ГОРЯЧО! (%1м)",
+		"world.radar.hot=РАДАР: ГОРЯЧО! (%1м)",
+		"world.radar.warm=РАДАР: Тепло (%1м)",
+		"world.radar.cold=РАДАР: Холодно (%1м)",
+		"world.radar.freezing=РАДАР: Ледяной холод (%1м)",
+		"world.merchant.role.baker=Пекарь",
+		"world.merchant.role.master=Мастер",
+		"world.merchant.role.captain=Капитан",
+		"world.merchant.role.watchmaker=Часовщик",
+		"world.merchant.role.astronomer=Астроном",
+		"world.merchant.role.explorer=Следопыт",
+		"world.merchant.body=Добро пожаловать в %1! Меняй изумруды или кристаллы на крутое снаряжение:",
+		"world.merchant.offer.food=Городской деликатес (4 золотые морковки) — 1 изумруд",
+		"world.merchant.offer.firework=Праздничные фейерверки x16 — 1 изумруд",
+		"world.merchant.offer.o2=Генератор кислорода — 2 изумруда",
+		"world.merchant.offer.dog=Свисток Космо-пса — 2 изумруда",
+		"world.merchant.offer.jetpack=Космический джетпак — 4 изумруда",
+		"world.merchant.offer.rover=Двухместный Ровер — 4 изумруда",
+		"world.merchant.offer.laser=Лазер-бур 3×3 — 3 марсианских кристалла",
+		"world.merchant.bought=Обмен успешен! Получено: %1",
+		"world.merchant.need_item=Нужно %1 шт. (%2) для обмена!",
+		"world.item.emerald=Изумруд",
+		"world.item.mars_crystal=Марсианский кристалл",
 	]
 
 	for (const p of allPlaces) {
@@ -1560,7 +2037,9 @@ async function generateLangFiles(): Promise<void> {
 
 await generateLangFiles()
 
-console.log(`Generated planet, rocket, and 3 mob models in ${MODELS_DIR}`)
+console.log(
+	`Generated planet, rocket, map, and 7 entity/mob models in ${MODELS_DIR}`,
+)
 console.log(
 	`Generated planet/mob/ore textures, item icons, and BP/RP pack_icon.png`,
 )

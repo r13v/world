@@ -50,13 +50,56 @@ import type {
 } from "../core/types.ts"
 
 import {
+	carrySpaceDogOnTeleport,
+	handleBossDeath,
+	handleSpaceDogInteract,
+	SPACE_DOG_ENTITY_ID,
+	summonMartianTitan,
+	summonOrCallSpaceDog,
+	tickMartianTitanBoss,
+	tickSpaceDogs,
+} from "./boss-and-pets.ts"
+import {
 	buildEarthCityIndex,
 	findNearestCities,
 	formatGeoCompact,
 	getExplorerCounts,
+	syncExplorerNametag,
 	tickCityLifeAndDiscoveries,
 } from "./city-life.ts"
+import {
+	clearGadgetCooldown,
+	DOG_WHISTLE_ITEM_ID,
+	deployRoverForPlayer,
+	fireMiningLaser,
+	GRAVITY_SWORD_ITEM_ID,
+	handleGravitySwordHit,
+	JETPACK_ITEM_ID,
+	MINING_LASER_ITEM_ID,
+	ROVER_PLACER_ITEM_ID,
+	tickJetpacks,
+} from "./gadgets.ts"
+import { ensureIssStationBuilt, isIssStationBuilt } from "./iss-station.ts"
+import { CITY_MERCHANT_ENTITY_ID, openCityMerchantMenu } from "./merchants.ts"
+import {
+	tickScheduledMeteorite,
+	triggerMeteoriteDropNear,
+} from "./meteorites.ts"
+import {
+	isMinigameActiveForPlayer,
+	startCityHideAndSeek,
+	startPeakRace,
+	stopActiveMinigame,
+	tickMinigames,
+} from "./minigames.ts"
 import { tickPlanetaryMobSpawner } from "./mob-spawner.ts"
+import {
+	isPlayerInOxygenDome,
+	OXYGEN_GENERATOR_BLOCK_ID,
+	registerOxygenGenerator,
+	tickOxygenDomeVisuals,
+	unregisterOxygenGenerator,
+} from "./oxygen-bases.ts"
 import {
 	openRocketDestinationMenu,
 	openSpaceRemoteMenu,
@@ -69,6 +112,8 @@ const TICK_DT_SECONDS = TICK_INTERVAL / 20
 const MOB_SPAWN_INTERVAL = 80 // 4s per check
 const CITY_LIFE_INTERVAL = 30 // 1.5s per check
 const MAP_HUD_INTERVAL = 10 // 0.5s GPS refresh when holding map
+const PET_FOLLOW_INTERVAL = 20 // 1s pet follow & cross-planet sync
+const METEOR_DROP_INTERVAL = 4800 // ~4 minutes between auto meteorite drops
 const ROCKET_ASCENT_BLOCKS = 34
 const ROCKET_CREW_RADIUS = 8
 const PAD_RADIUS = 2
@@ -94,6 +139,10 @@ const landmarksById = new Map<string, LandmarkDefinition>(
 	allPlaces.map((lm) => [lm.id, lm]),
 )
 const earthCityIndex = buildEarthCityIndex(registry, allPlaces)
+const allDimensionIds = [
+	...registry.all().map((p) => p.dimensionId),
+	registry.orbit.dimensionId,
+]
 const effects: EngineEffect[] = []
 const ecs = new EcsWorld()
 ecs.addSystem(createFlightSystem(registry, effects))
@@ -152,6 +201,7 @@ function ensurePlayerEntity(player: Player): EntityId {
 		oxygen: 100,
 		maxOxygen: 100,
 		hasSuit: false,
+		inOxygenZone: false,
 		suffocating: false,
 		suffocationTickAccum: 0,
 		heatTickAccum: 0,
@@ -221,6 +271,7 @@ function applyFog(player: Player, fogId: string | null): void {
 }
 
 function ensureOrbitPlanetsSpawned(player: Player, dimension: Dimension): void {
+	ensureIssStationBuilt(dimension, player)
 	for (const planet of registry.all()) {
 		const { entityId, center } = planet.orbit
 		if (dimension.getEntities({ type: entityId }).length > 0) {
@@ -376,7 +427,12 @@ function executeEffect(effect: EngineEffect): void {
 			})
 			return
 		case "hud-update":
-			player.onScreenDisplay.setActionBar(effect.text)
+			if (
+				!isMinigameActiveForPlayer(player.id) ||
+				effect.text.includes("NO O2!")
+			) {
+				player.onScreenDisplay.setActionBar(effect.text)
+			}
 			return
 		case "rocket-thrust": {
 			const rocket = getRiddenRocket(player)
@@ -431,6 +487,7 @@ function executeEffect(effect: EngineEffect): void {
 			const targetPos = isOrbit
 				? effect.pos
 				: clampToPlanetChunks(effect.dimensionId, effect.pos)
+			carrySpaceDogOnTeleport(player, dimension, targetPos)
 			player.teleport(targetPos, { dimension })
 
 			const crewIds = rocketCrewByPilot.get(player.id)
@@ -459,14 +516,23 @@ function executeEffect(effect: EngineEffect): void {
 			}
 
 			if (isOrbit) {
-				landOnSurfaceOrPad(
-					player,
-					dimension,
-					targetPos,
-					"minecraft:tinted_glass",
-					true,
-					() => ensureOrbitPlanetsSpawned(player, dimension),
-				)
+				// Avoid overwriting the ISS interior floor once the station is built.
+				if (isIssStationBuilt()) {
+					player.teleport({ x: 0.5, y: 64.5, z: 0.5 }, { dimension })
+					ensureOrbitPlanetsSpawned(player, dimension)
+				} else {
+					landOnSurfaceOrPad(
+						player,
+						dimension,
+						targetPos,
+						"minecraft:tinted_glass",
+						true,
+						() => {
+							ensureOrbitPlanetsSpawned(player, dimension)
+							player.teleport({ x: 0.5, y: 64.5, z: 0.5 }, { dimension })
+						},
+					)
+				}
 			} else {
 				landOnSurfaceOrPad(
 					player,
@@ -725,6 +791,22 @@ function grantSpaceKitToPlayer(player: Player): void {
 	player.sendMessage({ translate: "world.msg.kit_granted" })
 }
 
+function grantM8GadgetsToPlayer(player: Player): void {
+	const inv = player.getComponent("minecraft:inventory")
+	const container = inv?.container
+	if (!container) {
+		return
+	}
+	container.addItem(new ItemStack(JETPACK_ITEM_ID, 1))
+	container.addItem(new ItemStack(ROVER_PLACER_ITEM_ID, 1))
+	container.addItem(new ItemStack(MINING_LASER_ITEM_ID, 1))
+	container.addItem(new ItemStack(OXYGEN_GENERATOR_BLOCK_ID, 2))
+	container.addItem(new ItemStack(DOG_WHISTLE_ITEM_ID, 1))
+	container.addItem(new ItemStack(GRAVITY_SWORD_ITEM_ID, 1))
+	container.addItem(new ItemStack("minecraft:emerald", 16))
+	player.playSound("random.levelup")
+}
+
 function defaultLandingIntent(
 	planetId: string,
 	geo?: { lat: number; lon: number },
@@ -767,6 +849,7 @@ const remoteDeps: SpaceRemoteDeps = {
 		startRocketLaunchTo(player, targetPlanetId)
 	},
 	grantSpaceKit: grantSpaceKitToPlayer,
+	grantM8GadgetsPack: grantM8GadgetsToPlayer,
 	toggleGameMode: (player) => {
 		const next =
 			player.getGameMode() === GameMode.Creative
@@ -781,11 +864,44 @@ const remoteDeps: SpaceRemoteDeps = {
 		})
 	},
 	teleportToFriend: (player, target) => {
+		carrySpaceDogOnTeleport(player, target.dimension, target.location)
 		player.teleport(target.location, { dimension: target.dimension })
 		player.sendMessage({
 			translate: "world.msg.friend_tp",
 			with: [target.name],
 		})
+	},
+	startHideAndSeek: (player) => {
+		const nearest =
+			player.dimension.id === "minecraft:overworld"
+				? findNearestCities(
+						player.location.x,
+						player.location.z,
+						earthCityIndex,
+						1,
+					)[0]?.id
+				: undefined
+		const cityId = nearest ?? "moscow"
+		startCityHideAndSeek(player, cityId, (p, id) =>
+			remoteDeps.gotoLandmark(p, id),
+		)
+	},
+	startPeakRace: (kind) => {
+		startPeakRace(kind, registry, landmarksById, (p, planetId, geo) =>
+			remoteDeps.landOnPlanet(p, planetId, geo),
+		)
+	},
+	dropMeteorite: (player) => {
+		triggerMeteoriteDropNear(player, registry, earthCityIndex, true)
+	},
+	stopMinigame: () => {
+		stopActiveMinigame(true)
+	},
+	summonTitan: (player) => {
+		summonMartianTitan(player)
+	},
+	callSpaceDog: (player) => {
+		summonOrCallSpaceDog(player, allDimensionIds)
 	},
 	getNearestEarthCities: (player) =>
 		findNearestCities(player.location.x, player.location.z, earthCityIndex, 5),
@@ -819,10 +935,12 @@ const remoteDeps: SpaceRemoteDeps = {
 			altitudeY: Math.round(loc.y),
 			oxygenPercent: Math.round(atmo?.oxygen ?? 100),
 			hasSuit: Boolean(atmo?.hasSuit),
+			inOxygenZone: Boolean(atmo?.inOxygenZone),
 			ridingRocket: Boolean(vehicle?.ridingRocket),
 			discoveredCities: counts.cities,
 			discoveredPlanets: counts.planets,
 			totalPlanets: registry.all().length,
+			titleKey: counts.titleKey,
 		}
 	},
 }
@@ -1064,15 +1182,79 @@ world.afterEvents.itemUse.subscribe((event) => {
 
 	if (itemId === WORLD_MAP_ITEM_ID) {
 		triggerWorldMap(player)
+		return
+	}
+
+	if (itemId === MINING_LASER_ITEM_ID) {
+		fireMiningLaser(player)
+		return
+	}
+
+	if (itemId === DOG_WHISTLE_ITEM_ID) {
+		summonOrCallSpaceDog(player, allDimensionIds)
+		return
+	}
+
+	if (itemId === ROVER_PLACER_ITEM_ID) {
+		deployRoverForPlayer(player)
 	}
 })
 
-world.afterEvents.playerSpawn.subscribe((event) => {
-	if (!event.initialSpawn) {
+world.afterEvents.playerPlaceBlock.subscribe((event) => {
+	if (
+		event.block.typeId === OXYGEN_GENERATOR_BLOCK_ID &&
+		event.player.isValid
+	) {
+		registerOxygenGenerator(event.player, event.block)
+	}
+})
+
+world.afterEvents.playerBreakBlock.subscribe((event) => {
+	if (event.brokenBlockPermutation.type.id === OXYGEN_GENERATOR_BLOCK_ID) {
+		unregisterOxygenGenerator(
+			event.player,
+			event.dimension.id,
+			event.block.location,
+		)
+	}
+})
+
+world.afterEvents.entityHitEntity.subscribe((event) => {
+	if (event.damagingEntity instanceof Player && event.damagingEntity.isValid) {
+		handleGravitySwordHit(event.damagingEntity, event.hitEntity)
+	}
+})
+
+world.afterEvents.playerInteractWithEntity.subscribe((event) => {
+	if (!event.player.isValid || !event.target.isValid) {
 		return
 	}
+	if (event.target.typeId === SPACE_DOG_ENTITY_ID) {
+		handleSpaceDogInteract(event.player, event.target)
+		return
+	}
+	if (event.target.typeId === CITY_MERCHANT_ENTITY_ID) {
+		openCityMerchantMenu(event.player, event.target).catch((err: unknown) => {
+			if (event.player.isValid) {
+				event.player.sendMessage(
+					`[world] Merchant UI error: ${formatError(err)}`,
+				)
+			}
+		})
+	}
+})
+
+world.afterEvents.entityDie.subscribe((event) => {
+	handleBossDeath(event.deadEntity)
+})
+
+world.afterEvents.playerSpawn.subscribe((event) => {
 	const player = event.player
 	if (!player.isValid) {
+		return
+	}
+	syncExplorerNametag(player)
+	if (!event.initialSpawn) {
 		return
 	}
 	const inv = player.getComponent("minecraft:inventory")
@@ -1155,6 +1337,7 @@ world.afterEvents.playerLeave.subscribe((event) => {
 	orbitalCameraActive.delete(event.playerId)
 	rocketCrewByPilot.delete(event.playerId)
 	countdownActivePilots.delete(event.playerId)
+	clearGadgetCooldown(event.playerId)
 })
 
 system.runInterval(() => {
@@ -1184,9 +1367,11 @@ system.runInterval(() => {
 		const atmo = ecs.get(entityId, Atmosphere)
 		if (atmo) {
 			atmo.hasSuit = isWearingSpaceHelmet(player)
+			atmo.inOxygenZone = isPlayerInOxygenDome(player)
 		}
 	}
 
+	tickJetpacks()
 	ecs.tick(TICK_DT_SECONDS)
 
 	for (let i = 0; i < effects.length; i += 1) {
@@ -1204,13 +1389,25 @@ system.runInterval(() => {
 
 system.runInterval(() => {
 	tickCityLifeAndDiscoveries(registry, earthCityIndex)
+	tickOxygenDomeVisuals()
+	tickMartianTitanBoss()
 }, CITY_LIFE_INTERVAL)
 
 system.runInterval(() => {
+	tickSpaceDogs(allDimensionIds)
+}, PET_FOLLOW_INTERVAL)
+
+system.runInterval(() => {
+	tickScheduledMeteorite(registry, earthCityIndex)
+}, METEOR_DROP_INTERVAL)
+
+system.runInterval(() => {
+	tickMinigames()
 	for (const player of world.getAllPlayers()) {
 		if (
 			!player.isValid ||
 			player.dimension.id !== "minecraft:overworld" ||
+			isMinigameActiveForPlayer(player.id) ||
 			!isHoldingWorldMap(player)
 		) {
 			continue
@@ -1375,5 +1572,87 @@ system.beforeEvents.startup.subscribe((event) => {
 			cheatsRequired: false,
 		},
 		handleCam,
+	)
+
+	registryCmd.registerCommand(
+		{
+			name: "world:meteor",
+			description:
+				"Drop a supply meteorite safely nearby (>45 blocks from bases)",
+			permissionLevel: CommandPermissionLevel.Any,
+			cheatsRequired: false,
+		},
+		(origin) => {
+			const player = requirePlayer(origin)
+			if (!player) {
+				return {
+					status: CustomCommandStatus.Failure,
+					message: "Run this command as a player.",
+				}
+			}
+			system.run(() => {
+				if (player.isValid) {
+					triggerMeteoriteDropNear(player, registry, earthCityIndex, true)
+				}
+			})
+			return {
+				status: CustomCommandStatus.Success,
+				message: "Scanning for safe meteorite landing zone...",
+			}
+		},
+	)
+
+	registryCmd.registerCommand(
+		{
+			name: "world:dog",
+			description: "Summon or call your Space Dog companion",
+			permissionLevel: CommandPermissionLevel.Any,
+			cheatsRequired: false,
+		},
+		(origin) => {
+			const player = requirePlayer(origin)
+			if (!player) {
+				return {
+					status: CustomCommandStatus.Failure,
+					message: "Run this command as a player.",
+				}
+			}
+			system.run(() => {
+				if (player.isValid) {
+					summonOrCallSpaceDog(player, allDimensionIds)
+				}
+			})
+			return {
+				status: CustomCommandStatus.Success,
+				message: "Calling Space Dog...",
+			}
+		},
+	)
+
+	registryCmd.registerCommand(
+		{
+			name: "world:boss",
+			description: "Summon the Martian Titan boss on Mars",
+			permissionLevel: CommandPermissionLevel.Any,
+			cheatsRequired: false,
+		},
+		(origin) => {
+			const player = requirePlayer(origin)
+			if (!player) {
+				return {
+					status: CustomCommandStatus.Failure,
+					message: "Run this command as a player.",
+				}
+			}
+			system.run(() => {
+				if (player.isValid) {
+					summonMartianTitan(player)
+				}
+			})
+			return {
+				status: CustomCommandStatus.Success,
+				message: "Awakening Martian Titan...",
+			}
+		},
 	)
 })

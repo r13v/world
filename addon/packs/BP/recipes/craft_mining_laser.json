@@ -1,0 +1,20 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "world:craft_mining_laser"
+		},
+		"tags": ["crafting_table"],
+		"pattern": [" MM", " TR", "T  "],
+		"key": {
+			"M": { "item": "world:mars_crystal" },
+			"T": { "item": "world:titanium_ingot" },
+			"R": { "item": "minecraft:redstone" }
+		},
+		"result": {
+			"item": "world:mining_laser",
+			"count": 1
+		},
+		"unlock": [{ "item": "world:mars_crystal" }]
+	}
+}

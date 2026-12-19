@@ -1,0 +1,28 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:block": {
+		"description": {
+			"identifier": "world:oxygen_generator",
+			"menu_category": {
+				"category": "construction"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "minecraft:geometry.full_block",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "world_oxygen_generator",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:light_emission": 12,
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 1.8
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 8.0
+			},
+			"minecraft:map_color": "#38e8ff"
+		}
+	}
+}

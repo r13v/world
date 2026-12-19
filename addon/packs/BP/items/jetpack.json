@@ -1,0 +1,24 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:item": {
+		"description": {
+			"identifier": "world:jetpack",
+			"menu_category": {
+				"category": "equipment",
+				"group": "minecraft:itemGroup.name.chestplate"
+			}
+		},
+		"components": {
+			"minecraft:max_stack_size": 1,
+			"minecraft:icon": "world_jetpack",
+			"minecraft:wearable": {
+				"slot": "slot.armor.chest",
+				"protection": 4
+			},
+			"minecraft:glint": true,
+			"minecraft:display_name": {
+				"value": "item.world:jetpack.name"
+			}
+		}
+	}
+}

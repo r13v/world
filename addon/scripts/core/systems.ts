@@ -272,9 +272,10 @@ export function createPhysicsSystem(
 			const atmo = ecs.get(entityId, Atmosphere)
 			if (atmo) {
 				const breathable = planet ? planet.breathable : false
+				const protectedEnv = breathable || atmo.hasSuit || atmo.inOxygenZone
 				const prevSuffocating = atmo.suffocating
 
-				if (breathable || atmo.hasSuit) {
+				if (protectedEnv) {
 					atmo.oxygen = Math.min(
 						atmo.maxOxygen,
 						atmo.oxygen + OXYGEN_REFILL_PER_SECOND * dtSeconds,
@@ -297,7 +298,7 @@ export function createPhysicsSystem(
 				}
 
 				const ambientDmg = planet?.ambientDamagePerSecond ?? 0
-				if (ambientDmg > 0 && !atmo.hasSuit) {
+				if (ambientDmg > 0 && !atmo.hasSuit && !atmo.inOxygenZone) {
 					atmo.heatTickAccum += dtSeconds
 					if (atmo.heatTickAccum >= SUFFOCATION_DAMAGE_INTERVAL) {
 						atmo.heatTickAccum -= SUFFOCATION_DAMAGE_INTERVAL
@@ -343,7 +344,13 @@ export function createPhysicsSystem(
 					if (atmo.suffocating) {
 						o2Part = "NO O2! EQUIP SPACE HELMET"
 					} else {
-						o2Part = `O2:${Math.round(atmo.oxygen)}%${atmo.hasSuit ? " [SUIT]" : ""}`
+						let tag = ""
+						if (atmo.inOxygenZone) {
+							tag = " [O2 DOME]"
+						} else if (atmo.hasSuit) {
+							tag = " [SUIT]"
+						}
+						o2Part = `O2:${Math.round(atmo.oxygen)}%${tag}`
 					}
 				}
 
@@ -360,7 +367,9 @@ export function createPhysicsSystem(
 					text = `ROCKET READY — use Flight Computer or /world:launch | ${o2Part}`
 				} else if (planet) {
 					const heatTag =
-						(planet.ambientDamagePerSecond ?? 0) > 0 && !atmo?.hasSuit
+						(planet.ambientDamagePerSecond ?? 0) > 0 &&
+						!atmo?.hasSuit &&
+						!atmo?.inOxygenZone
 							? " | HEAT!"
 							: ""
 					text = `${planet.id.toUpperCase()} g:${planet.gravity}${heatTag} | ${o2Part}`

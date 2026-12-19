@@ -50,10 +50,12 @@ interface SpaceRemoteStatus {
 	altitudeY: number
 	oxygenPercent: number
 	hasSuit: boolean
+	inOxygenZone: boolean
 	ridingRocket: boolean
 	discoveredCities: number
 	discoveredPlanets: number
 	totalPlanets: number
+	titleKey: string | null
 }
 
 export interface SpaceRemoteDeps {
@@ -69,8 +71,15 @@ export interface SpaceRemoteDeps {
 	deployRocket: (player: Player) => void
 	launchRocketTo: (player: Player, targetPlanetId: string) => void
 	grantSpaceKit: (player: Player) => void
+	grantM8GadgetsPack: (player: Player) => void
 	toggleGameMode: (player: Player) => void
 	teleportToFriend: (player: Player, target: Player) => void
+	startHideAndSeek: (player: Player) => void
+	startPeakRace: (kind: "everest" | "olympus") => void
+	dropMeteorite: (player: Player) => void
+	stopMinigame: () => void
+	summonTitan: (player: Player) => void
+	callSpaceDog: (player: Player) => void
 	getNearestEarthCities: (player: Player) => NearestCity[]
 	getGeoLabel: (player: Player) => string
 	getStatus: (player: Player) => SpaceRemoteStatus
@@ -325,19 +334,105 @@ async function openRocketKitMenu(
 	}
 }
 
+async function openMinigamesMenu(
+	player: Player,
+	deps: SpaceRemoteDeps,
+): Promise<void> {
+	const form = new ActionFormData()
+		.title({ translate: "world.ui.minigames.title" })
+		.body({ translate: "world.ui.minigames.body" })
+		.button({ translate: "world.ui.minigames.hide_seek" })
+		.button({ translate: "world.ui.minigames.race_everest" })
+		.button({ translate: "world.ui.minigames.race_olympus" })
+		.button({ translate: "world.ui.minigames.meteor" })
+		.button({ translate: "world.ui.minigames.stop" })
+		.button({ translate: "world.ui.btn.back" })
+
+	const res = await showWhenReady(player, () => form.show(player))
+	if (!res || res.canceled || res.selection === undefined) {
+		return
+	}
+	switch (res.selection) {
+		case 0:
+			deps.startHideAndSeek(player)
+			return
+		case 1:
+			deps.startPeakRace("everest")
+			return
+		case 2:
+			deps.startPeakRace("olympus")
+			return
+		case 3:
+			deps.dropMeteorite(player)
+			return
+		case 4:
+			deps.stopMinigame()
+			return
+		default:
+			await openSpaceRemoteMenu(player, deps)
+	}
+}
+
+async function openAdventuresMenu(
+	player: Player,
+	deps: SpaceRemoteDeps,
+): Promise<void> {
+	const form = new ActionFormData()
+		.title({ translate: "world.ui.adv.title" })
+		.body({ translate: "world.ui.adv.body" })
+		.button({ translate: "world.ui.adv.iss" })
+		.button({ translate: "world.ui.adv.titan" })
+		.button({ translate: "world.ui.adv.dog" })
+		.button({ translate: "world.ui.adv.gadgets" })
+		.button({ translate: "world.ui.btn.back" })
+
+	const res = await showWhenReady(player, () => form.show(player))
+	if (!res || res.canceled || res.selection === undefined) {
+		return
+	}
+	switch (res.selection) {
+		case 0:
+			deps.goOrbit(player)
+			return
+		case 1:
+			deps.summonTitan(player)
+			return
+		case 2:
+			deps.callSpaceDog(player)
+			return
+		case 3:
+			deps.grantM8GadgetsPack(player)
+			return
+		default:
+			await openSpaceRemoteMenu(player, deps)
+	}
+}
+
 async function openStatusMenu(
 	player: Player,
 	deps: SpaceRemoteDeps,
 ): Promise<void> {
 	const st = deps.getStatus(player)
-	const body: RawMessage = {
-		rawtext: [
-			{ translate: `world.planet.${st.planetId}` },
-			{
-				text: `\nCoords: ${st.geoLabel} | Y: ${st.altitudeY}\nGravity: ${st.gravityLabel} | O2: ${st.oxygenPercent}%${st.hasSuit ? " [SUIT]" : ""}\nPlanets: ${st.discoveredPlanets}/${st.totalPlanets} | Cities: ${st.discoveredCities}`,
-			},
-		],
+	let o2Tag = ""
+	if (st.inOxygenZone) {
+		o2Tag = " [O2 DOME]"
+	} else if (st.hasSuit) {
+		o2Tag = " [SUIT]"
 	}
+	const parts: RawMessage[] = [
+		{ translate: `world.planet.${st.planetId}` },
+		{
+			text: `\nCoords: ${st.geoLabel} | Y: ${st.altitudeY}\nGravity: ${st.gravityLabel} | O2: ${st.oxygenPercent}%${o2Tag}\nPlanets: ${st.discoveredPlanets}/${st.totalPlanets} | Cities: ${st.discoveredCities}`,
+		},
+	]
+	if (st.titleKey) {
+		parts.push(
+			{ text: "\nTitle: [" },
+			{ translate: st.titleKey },
+			{ text: "]" },
+		)
+	}
+	const body: RawMessage = { rawtext: parts }
 
 	const res = await showWhenReady(player, () =>
 		new ActionFormData()
@@ -419,6 +514,8 @@ export async function openSpaceRemoteMenu(
 		.button({ translate: "world.ui.btn.planets" })
 		.button({ translate: "world.ui.btn.cities" })
 		.button({ translate: "world.ui.btn.friends" })
+		.button({ translate: "world.ui.btn.minigames" })
+		.button({ translate: "world.ui.btn.adventures" })
 		.button({ translate: "world.ui.btn.rocket" })
 		.button({ translate: "world.ui.btn.mode" })
 		.button({ translate: "world.ui.btn.coords" })
@@ -440,15 +537,21 @@ export async function openSpaceRemoteMenu(
 			await openFriendsMenu(player, deps)
 			return
 		case 3:
-			await openRocketKitMenu(player, deps)
+			await openMinigamesMenu(player, deps)
 			return
 		case 4:
-			deps.toggleGameMode(player)
+			await openAdventuresMenu(player, deps)
 			return
 		case 5:
-			await openCoordsMenu(player, deps)
+			await openRocketKitMenu(player, deps)
 			return
 		case 6:
+			deps.toggleGameMode(player)
+			return
+		case 7:
+			await openCoordsMenu(player, deps)
+			return
+		case 8:
 			await openStatusMenu(player, deps)
 			return
 	}

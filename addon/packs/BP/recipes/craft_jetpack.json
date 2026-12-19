@@ -1,0 +1,20 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "world:craft_jetpack"
+		},
+		"tags": ["crafting_table"],
+		"pattern": ["T T", "TCT", "S S"],
+		"key": {
+			"T": { "item": "world:titanium_ingot" },
+			"C": { "item": "minecraft:iron_chestplate" },
+			"S": { "item": "world:sulfur_crystal" }
+		},
+		"result": {
+			"item": "world:jetpack",
+			"count": 1
+		},
+		"unlock": [{ "item": "world:titanium_ingot" }]
+	}
+}

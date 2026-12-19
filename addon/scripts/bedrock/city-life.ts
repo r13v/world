@@ -1,15 +1,20 @@
 import {
 	BlockSignComponent,
 	type Dimension,
+	EntityInventoryComponent,
+	ItemStack,
 	type Player,
 	world,
 } from "@minecraft/server"
+import { evaluatePassportRewards } from "../core/gameplay.ts"
 import type { PlanetRegistry } from "../core/planet-registry.ts"
 import { geoToSurface } from "../core/projection.ts"
 import type { LandmarkDefinition } from "../core/types.ts"
+import { spawnCityMerchant } from "./merchants.ts"
 
 interface EarthCityPoint {
 	id: string
+	displayName: string
 	x: number
 	z: number
 	radius: number
@@ -62,8 +67,16 @@ export function formatGeoCompact(lat: number, lon: number): string {
 }
 
 const CITY_POPULATED_PREFIX = "world:city_pop:"
+const CITY_MERCHANT_PREFIX = "world:city_merchant:"
 const PLAYER_VISITED_CITIES_PROP = "world:visited_cities"
 const PLAYER_VISITED_PLANETS_PROP = "world:visited_planets"
+const PLAYER_CLAIMED_REWARDS_PROP = "world:claimed_rewards"
+
+const TITLE_BADGE_RU: Record<string, string> = {
+	"world.title.traveler": "Путешественник",
+	"world.title.astronaut": "Астронавт",
+	"world.title.captain": "Космо-капитан",
+}
 
 const lastCityByPlayer = new Map<string, string>()
 
@@ -86,11 +99,85 @@ function saveVisitedSet(
 export function getExplorerCounts(player: Player): {
 	cities: number
 	planets: number
+	titleKey: string | null
 } {
+	const cities = parseVisitedSet(player, PLAYER_VISITED_CITIES_PROP).size
+	const planets = parseVisitedSet(player, PLAYER_VISITED_PLANETS_PROP).size
+	const claimed = parseVisitedSet(player, PLAYER_CLAIMED_REWARDS_PROP)
+	const evalRes = evaluatePassportRewards(cities, planets, claimed)
 	return {
-		cities: parseVisitedSet(player, PLAYER_VISITED_CITIES_PROP).size,
-		planets: parseVisitedSet(player, PLAYER_VISITED_PLANETS_PROP).size,
+		cities,
+		planets,
+		titleKey: evalRes.highestTitleKey,
 	}
+}
+
+export function syncExplorerNametag(player: Player): void {
+	const cities = parseVisitedSet(player, PLAYER_VISITED_CITIES_PROP).size
+	const planets = parseVisitedSet(player, PLAYER_VISITED_PLANETS_PROP).size
+	const claimed = parseVisitedSet(player, PLAYER_CLAIMED_REWARDS_PROP)
+	const { highestTitleKey } = evaluatePassportRewards(cities, planets, claimed)
+	if (!highestTitleKey) {
+		return
+	}
+	const badge = TITLE_BADGE_RU[highestTitleKey]
+	if (!badge) {
+		return
+	}
+	const expected = `[${badge}] ${player.name}`
+	if (player.nameTag !== expected) {
+		player.nameTag = expected
+	}
+}
+
+function checkPassportRewards(player: Player): void {
+	const cities = parseVisitedSet(player, PLAYER_VISITED_CITIES_PROP).size
+	const planets = parseVisitedSet(player, PLAYER_VISITED_PLANETS_PROP).size
+	const claimed = parseVisitedSet(player, PLAYER_CLAIMED_REWARDS_PROP)
+	const { newlyUnlocked } = evaluatePassportRewards(cities, planets, claimed)
+
+	syncExplorerNametag(player)
+
+	if (newlyUnlocked.length === 0) {
+		return
+	}
+
+	const inv = player.getComponent(EntityInventoryComponent.componentId)
+	const container =
+		inv instanceof EntityInventoryComponent ? inv.container : undefined
+
+	for (const reward of newlyUnlocked) {
+		claimed.add(reward.id)
+		const stack = new ItemStack(reward.rewardItemId, reward.rewardCount)
+		if (container) {
+			const remainder = container.addItem(stack)
+			if (remainder) {
+				try {
+					player.dimension.spawnItem(remainder, player.location)
+				} catch {
+					// Best-effort drop when inventory is full.
+				}
+			}
+		} else {
+			try {
+				player.dimension.spawnItem(stack, player.location)
+			} catch {
+				// Best-effort drop.
+			}
+		}
+		world.sendMessage({
+			translate: "world.msg.passport_reward",
+			with: {
+				rawtext: [
+					{ text: player.name },
+					{ translate: reward.titleKey },
+					{ translate: `item.${reward.rewardItemId}.name` },
+				],
+			},
+		})
+		player.playSound("ui.toast.challenge_complete")
+	}
+	saveVisitedSet(player, PLAYER_CLAIMED_REWARDS_PROP, claimed)
 }
 
 export function buildEarthCityIndex(
@@ -109,6 +196,7 @@ export function buildEarthCityIndex(
 		const pt = geoToSurface(earth, { lat: lm.lat, lon: lm.lon })
 		out.push({
 			id: lm.id,
+			displayName: lm.nameRu ?? lm.name,
 			x: Math.round(pt.x),
 			z: Math.round(pt.z),
 			radius: lm.cityRadius ?? 22,
@@ -215,6 +303,26 @@ function populateCityOnce(dimension: Dimension, city: EarthCityPoint): void {
 	world.setDynamicProperty(key, true)
 }
 
+function populateCityMerchantOnce(
+	dimension: Dimension,
+	city: EarthCityPoint,
+): void {
+	const mKey = `${CITY_MERCHANT_PREFIX}${city.id}`
+	if (world.getDynamicProperty(mKey)) {
+		return
+	}
+	const spawned = spawnCityMerchant(
+		dimension,
+		city.id,
+		city.displayName,
+		city.x + 2,
+		city.z + 5,
+	)
+	if (spawned) {
+		world.setDynamicProperty(mKey, true)
+	}
+}
+
 export function tickCityLifeAndDiscoveries(
 	registry: PlanetRegistry,
 	cities: readonly EarthCityPoint[],
@@ -246,6 +354,7 @@ export function tickCityLifeAndDiscoveries(
 					})
 					player.playSound("random.levelup")
 				}
+				checkPassportRewards(player)
 			}
 		}
 
@@ -274,6 +383,7 @@ export function tickCityLifeAndDiscoveries(
 		}
 
 		populateCityOnce(player.dimension, activeCity)
+		populateCityMerchantOnce(player.dimension, activeCity)
 
 		if (lastCityByPlayer.get(player.id) !== activeCity.id) {
 			lastCityByPlayer.set(player.id, activeCity.id)
@@ -292,6 +402,7 @@ export function tickCityLifeAndDiscoveries(
 					},
 				})
 				player.playSound("random.orb")
+				checkPassportRewards(player)
 			}
 		}
 	}

@@ -1,0 +1,63 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "world:rover",
+			"is_spawnable": true,
+			"is_summonable": true,
+			"is_experimental": false
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": ["rover", "vehicle"]
+			},
+			"minecraft:collision_box": {
+				"width": 1.8,
+				"height": 1.35
+			},
+			"minecraft:health": {
+				"value": 60,
+				"max": 60
+			},
+			"minecraft:movement": {
+				"value": 0.36
+			},
+			"minecraft:navigation.walk": {
+				"can_path_over_water": false,
+				"avoid_damage_blocks": true
+			},
+			"minecraft:movement.basic": {},
+			"minecraft:variable_max_auto_step": {
+				"base_value": 1.0625,
+				"jump_prevented_value": 0.5625
+			},
+			"minecraft:jump.static": {},
+			"minecraft:can_climb": {},
+			"minecraft:physics": {
+				"has_gravity": true,
+				"has_collision": true
+			},
+			"minecraft:pushable": {
+				"is_pushable": false,
+				"is_pushable_by_piston": true
+			},
+			"minecraft:is_saddled": {},
+			"minecraft:input_ground_controlled": {},
+			"minecraft:rideable": {
+				"seat_count": 2,
+				"controlling_seat": 0,
+				"family_types": ["player"],
+				"interact_text": "action.interact.world_board_rover",
+				"seats": [
+					{
+						"position": [-0.35, 0.95, 0.25]
+					},
+					{
+						"position": [0.35, 0.95, 0.25]
+					}
+				]
+			},
+			"minecraft:persistent": {}
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "world:craft_oxygen_generator"
+		},
+		"tags": ["crafting_table"],
+		"pattern": ["TGT", "GEG", "TGT"],
+		"key": {
+			"T": { "item": "world:titanium_ingot" },
+			"G": { "item": "minecraft:glass" },
+			"E": { "item": "minecraft:emerald" }
+		},
+		"result": {
+			"item": "world:oxygen_generator",
+			"count": 1
+		},
+		"unlock": [{ "item": "world:titanium_ingot" }]
+	}
+}

@@ -1,0 +1,45 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "world:city_merchant",
+			"is_spawnable": true,
+			"is_summonable": true,
+			"is_experimental": false
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": ["city_merchant", "npc"]
+			},
+			"minecraft:collision_box": {
+				"width": 0.65,
+				"height": 1.95
+			},
+			"minecraft:health": {
+				"value": 40,
+				"max": 40
+			},
+			"minecraft:damage_sensor": {
+				"triggers": {
+					"deals_damage": "no"
+				}
+			},
+			"minecraft:physics": {
+				"has_gravity": true,
+				"has_collision": true
+			},
+			"minecraft:pushable": {
+				"is_pushable": false,
+				"is_pushable_by_piston": false
+			},
+			"minecraft:behavior.look_at_player": {
+				"priority": 1,
+				"look_distance": 10.0
+			},
+			"minecraft:behavior.random_look_around": {
+				"priority": 2
+			},
+			"minecraft:persistent": {}
+		}
+	}
+}
