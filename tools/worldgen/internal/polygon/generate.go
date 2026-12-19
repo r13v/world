@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -185,13 +186,15 @@ func Generate(opts Options) error {
 	mars, _ := opts.Config.PlanetByID("mars")
 	venus, _ := opts.Config.PlanetByID("venus")
 	jupiter, _ := opts.Config.PlanetByID("jupiter")
+	saturn, _ := opts.Config.PlanetByID("saturn")
+	europa, _ := opts.Config.PlanetByID("europa")
 
 	ensureCustomBlocksRegistered()
 	moonDim, err := registerPlanetDimension(moon, false, false)
 	if err != nil {
 		return err
 	}
-	var marsDim, venusDim, jupiterDim world.Dimension
+	var marsDim, venusDim, jupiterDim, saturnDim, europaDim world.Dimension
 	if mars != nil {
 		marsDim, err = registerPlanetDimension(mars, true, false)
 		if err != nil {
@@ -210,6 +213,18 @@ func Generate(opts Options) error {
 			return err
 		}
 	}
+	if saturn != nil {
+		saturnDim, err = registerPlanetDimension(saturn, false, false)
+		if err != nil {
+			return err
+		}
+	}
+	if europa != nil {
+		europaDim, err = registerPlanetDimension(europa, false, false)
+		if err != nil {
+			return err
+		}
+	}
 
 	if err := os.RemoveAll(opts.WorldDir); err != nil {
 		return fmt.Errorf("clean world dir: %w", err)
@@ -218,8 +233,15 @@ func Generate(opts Options) error {
 		return fmt.Errorf("create world dir: %w", err)
 	}
 
-	dims := planetDims{moon: moonDim, mars: marsDim, venus: venusDim, jupiter: jupiterDim}
-	if err := writeWorldsToMCDB(opts, earth, moon, mars, venus, jupiter, dims); err != nil {
+	dims := planetDims{
+		moon:    moonDim,
+		mars:    marsDim,
+		venus:   venusDim,
+		jupiter: jupiterDim,
+		saturn:  saturnDim,
+		europa:  europaDim,
+	}
+	if err := writeWorldsToMCDB(opts, earth, moon, mars, venus, jupiter, saturn, europa, dims); err != nil {
 		return err
 	}
 
@@ -262,6 +284,7 @@ func Generate(opts Options) error {
 }
 
 type blockPalette struct {
+	air              uint32
 	bedrock          uint32
 	stone            uint32
 	andesite         uint32
@@ -280,6 +303,9 @@ type blockPalette struct {
 	blackstone       uint32
 	lava             uint32
 	snow             uint32
+	packedIce        uint32
+	blueIce          uint32
+	quartz           uint32
 	water            uint32
 	stoneBricks      uint32
 	bricks           uint32
@@ -343,6 +369,7 @@ func newBlockPalette() blockPalette {
 		wheatRID = world.BlockRuntimeID(ripeWheat)
 	}
 	return blockPalette{
+		air:              world.BlockRuntimeID(block.Air{}),
 		bedrock:          world.BlockRuntimeID(block.Bedrock{}),
 		stone:            world.BlockRuntimeID(block.Stone{}),
 		andesite:         world.BlockRuntimeID(block.Andesite{}),
@@ -361,6 +388,9 @@ func newBlockPalette() blockPalette {
 		blackstone:       world.BlockRuntimeID(block.Blackstone{}),
 		lava:             world.BlockRuntimeID(block.Lava{Still: true, Depth: 8}),
 		snow:             world.BlockRuntimeID(block.Snow{}),
+		packedIce:        world.BlockRuntimeID(block.PackedIce{}),
+		blueIce:          world.BlockRuntimeID(block.BlueIce{}),
+		quartz:           world.BlockRuntimeID(block.Quartz{}),
 		water:            world.BlockRuntimeID(block.Water{Still: true, Depth: 8}),
 		stoneBricks:      world.BlockRuntimeID(block.StoneBricks{}),
 		bricks:           world.BlockRuntimeID(block.Bricks{}),
@@ -463,9 +493,11 @@ type planetDims struct {
 	mars    world.Dimension
 	venus   world.Dimension
 	jupiter world.Dimension
+	saturn  world.Dimension
+	europa  world.Dimension
 }
 
-func writeWorldsToMCDB(opts Options, earth, moon, mars, venus, jupiter *config.PlanetDefinition, dims planetDims) (retErr error) {
+func writeWorldsToMCDB(opts Options, earth, moon, mars, venus, jupiter, saturn, europa *config.PlanetDefinition, dims planetDims) (retErr error) {
 	db, err := mcdb.Config{
 		Log: slog.New(slog.DiscardHandler),
 	}.Open(opts.WorldDir)
@@ -507,6 +539,18 @@ func writeWorldsToMCDB(opts Options, earth, moon, mars, venus, jupiter *config.P
 
 	if jupiter != nil {
 		if err := generateJupiter(db, dims.jupiter, jupiter, blocks, biomes); err != nil {
+			return err
+		}
+	}
+
+	if saturn != nil {
+		if err := generateSaturn(db, dims.saturn, saturn, blocks, biomes); err != nil {
+			return err
+		}
+	}
+
+	if europa != nil {
+		if err := generateEuropa(db, dims.europa, europa, blocks, biomes); err != nil {
 			return err
 		}
 	}
@@ -865,7 +909,7 @@ func downsampleRGBA(src *image.RGBA, dstW, dstH int) *image.RGBA {
 }
 
 func generateMoon(
-	db *mcdb.DB,
+	db columnStore,
 	moonDim world.Dimension,
 	moon *config.PlanetDefinition,
 	blocks blockPalette,
@@ -966,12 +1010,39 @@ func writeCustomDimensionTables(dbDir string, cfg *config.PlanetsConfig) (retErr
 			retErr = fmt.Errorf("close leveldb: %w", cerr)
 		}
 	}()
+	return writeCustomDimensionTablesDB(ldb, cfg)
+}
 
+func writeCustomDimensionTablesDB(ldb *leveldb.DB, cfg *config.PlanetsConfig) error {
 	if cfg.Orbit.DimensionNumericID < 1000 {
 		return fmt.Errorf("orbit dimension %q requires dimensionNumericId >= 1000", cfg.Orbit.DimensionID)
 	}
-	entries := map[string]any{
-		cfg.Orbit.DimensionID: cfg.Orbit.DimensionNumericID,
+
+	entries := map[string]any{}
+	if existingRaw, err := ldb.Get([]byte("DimensionNameIdTable"), nil); err == nil {
+		var decoded map[string]any
+		if err := nbt.UnmarshalEncoding(existingRaw, &decoded, nbt.LittleEndian); err != nil {
+			return fmt.Errorf("unmarshal existing DimensionNameIdTable: %w", err)
+		}
+		if existingEntries, ok := decoded["entries"].(map[string]any); ok {
+			maps.Copy(entries, existingEntries)
+		}
+	} else if !errors.Is(err, leveldb.ErrNotFound) {
+		return fmt.Errorf("read existing DimensionNameIdTable: %w", err)
+	}
+
+	setDim := func(name string, id int32) error {
+		if existing, ok := entries[name]; ok {
+			if existingID, ok := existing.(int32); ok && existingID != id {
+				return fmt.Errorf("dimension %q ID conflict in existing world: have %d, config wants %d", name, existingID, id)
+			}
+		}
+		entries[name] = id
+		return nil
+	}
+
+	if err := setDim(cfg.Orbit.DimensionID, cfg.Orbit.DimensionNumericID); err != nil {
+		return err
 	}
 	for _, p := range cfg.Planets {
 		if p.DimensionID == "minecraft:overworld" {
@@ -980,7 +1051,9 @@ func writeCustomDimensionTables(dbDir string, cfg *config.PlanetsConfig) (retErr
 		if p.DimensionNumericID < 1000 {
 			return fmt.Errorf("planet %q dimension %q requires dimensionNumericId >= 1000", p.ID, p.DimensionID)
 		}
-		entries[p.DimensionID] = p.DimensionNumericID
+		if err := setDim(p.DimensionID, p.DimensionNumericID); err != nil {
+			return err
+		}
 	}
 
 	tableBytes, err := nbt.MarshalEncoding(map[string]any{"entries": entries}, nbt.LittleEndian)
@@ -999,6 +1072,13 @@ func writeCustomDimensionTables(dbDir string, cfg *config.PlanetsConfig) (retErr
 		return fmt.Errorf("marshal empty dimension NBT: %w", err)
 	}
 	for dimName := range entries {
+		exists, err := ldb.Has([]byte(dimName), nil)
+		if err != nil {
+			return fmt.Errorf("check dimension entry %s: %w", dimName, err)
+		}
+		if exists {
+			continue
+		}
 		if err := ldb.Put([]byte(dimName), emptyDimNBT, nil); err != nil {
 			return fmt.Errorf("put dimension entry %s: %w", dimName, err)
 		}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/rustam/world/tools/worldgen/internal/config"
 	"github.com/rustam/world/tools/worldgen/internal/dem"
@@ -15,10 +16,11 @@ import (
 )
 
 func main() {
-	mode := flag.String("mode", "earth", "generation mode: earth | spike")
+	mode := flag.String("mode", "earth", "generation mode: earth | spike | patch-planets")
 	configPath := flag.String("config", "config/planets.json", "path to shared planets.json")
 	landmarksPath := flag.String("landmarks", "config/landmarks.json", "path to shared landmarks.json")
 	citiesPath := flag.String("cities", "", "optional path to additional cities.json")
+	planetsCSV := flag.String("planets", "saturn,europa", "comma-separated planet IDs for patch-planets mode")
 	demCache := flag.String("dem-cache", "data/raw/terrarium", "local cache directory for AWS Terrarium DEM tiles")
 	demZoom := flag.Int("dem-zoom", 3, "Terrarium tile zoom level (0..15; 3 covers global 2048px)")
 	outZip := flag.String("out", "dist/worlds/earth-moon-mars.mcworld", "output .mcworld archive path")
@@ -31,18 +33,37 @@ func main() {
 	attachPacks := flag.Bool("attach-packs", true, "write world_behavior_packs.json and world_resource_packs.json")
 	flag.Parse()
 
-	if err := run(*mode, *configPath, *landmarksPath, *citiesPath, *demCache, *demZoom, *worldName, *worldDir, *outZip, *previewPNG, *earthTexPNG, *bpDir, *rpDir, *attachPacks); err != nil {
+	if err := run(*mode, *configPath, *landmarksPath, *citiesPath, *planetsCSV, *demCache, *demZoom, *worldName, *worldDir, *outZip, *previewPNG, *earthTexPNG, *bpDir, *rpDir, *attachPacks); err != nil {
 		fmt.Fprintf(os.Stderr, "worldgen: %v\n", err)
 		os.Exit(1)
 	}
 }
 
 func run(
-	mode, configPath, landmarksPath, citiesPath, demCache string,
+	mode, configPath, landmarksPath, citiesPath, planetsCSV, demCache string,
 	demZoom int,
 	worldName, worldDir, outZip, previewPNG, earthTexPNG, bpDir, rpDir string,
 	attachPacks bool,
 ) error {
+	if mode == "patch-planets" {
+		cfg, err := config.Load(configPath)
+		if err != nil {
+			return err
+		}
+		err = polygon.PatchPlanets(polygon.PatchOptions{
+			WorldDir:        worldDir,
+			Config:          cfg,
+			PlanetIDs:       strings.Split(planetsCSV, ","),
+			BehaviorPackDir: bpDir,
+			ResourcePackDir: rpDir,
+		})
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Patched planets [%s] into %s\n", planetsCSV, worldDir)
+		return nil
+	}
+
 	targetDir := worldDir
 	if targetDir == "" {
 		tmp, err := os.MkdirTemp("", "worldgen-*")
@@ -117,7 +138,7 @@ func run(
 			return err
 		}
 	default:
-		return fmt.Errorf("unknown mode %q (expected earth or spike)", mode)
+		return fmt.Errorf("unknown mode %q (expected earth, spike, or patch-planets)", mode)
 	}
 
 	if outZip != "" {

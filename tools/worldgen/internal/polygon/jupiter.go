@@ -6,7 +6,6 @@ import (
 
 	"github.com/df-mc/dragonfly/server/world"
 	"github.com/df-mc/dragonfly/server/world/chunk"
-	"github.com/df-mc/dragonfly/server/world/mcdb"
 
 	"github.com/rustam/world/tools/worldgen/internal/config"
 )
@@ -34,7 +33,7 @@ var jupiterCloudIslands = []cloudIsland{
 }
 
 func generateJupiter(
-	db *mcdb.DB,
+	db columnStore,
 	jupiterDim world.Dimension,
 	jupiter *config.PlanetDefinition,
 	blocks blockPalette,

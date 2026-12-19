@@ -43,7 +43,7 @@ interface CubeDef {
 	}
 }
 
-function generateSphereGeo(): object {
+function buildSphereCubes(): CubeDef[] {
 	const cubes: CubeDef[] = []
 	const dPhi = Math.PI / LAT_SEGMENTS
 	const dTheta = (Math.PI * 2) / LON_SEGMENTS
@@ -88,7 +88,11 @@ function generateSphereGeo(): object {
 			})
 		}
 	}
+	return cubes
+}
 
+function generateSphereGeo(): object {
+	const cubes = buildSphereCubes()
 	return {
 		format_version: "1.12.0",
 		"minecraft:geometry": [
@@ -106,6 +110,69 @@ function generateSphereGeo(): object {
 						name: "planet",
 						pivot: [0, 0, 0],
 						cubes,
+					},
+				],
+			},
+		],
+	}
+}
+
+function generateSaturnGeo(): object {
+	const cubes = buildSphereCubes()
+	const ringCubes: CubeDef[] = []
+	const segments = 24
+	const rings = [
+		{ innerR: 206, depth: 44, v0: 44, vSize: 16 },
+		{ innerR: 262, depth: 56, v0: 66, vSize: 16 },
+	]
+	for (const ring of rings) {
+		const midR = ring.innerR + ring.depth / 2
+		const segW = round3(2 * midR * Math.tan(Math.PI / segments) * 1.08)
+		for (let i = 0; i < segments; i += 1) {
+			const yawDeg = round3((i / segments) * 360)
+			const u0 = round3(((i % 6) / 6) * (TEX_WIDTH - 24))
+			const faceUv: FaceUv = { uv: [u0, ring.v0], uv_size: [24, ring.vSize] }
+			ringCubes.push({
+				origin: [round3(-segW / 2), -2, ring.innerR],
+				size: [segW, 4, ring.depth],
+				pivot: [0, 0, 0],
+				rotation: [0, yawDeg, 0],
+				uv: {
+					north: faceUv,
+					south: faceUv,
+					east: faceUv,
+					west: faceUv,
+					up: faceUv,
+					down: faceUv,
+				},
+			})
+		}
+	}
+
+	return {
+		format_version: "1.12.0",
+		"minecraft:geometry": [
+			{
+				description: {
+					identifier: "geometry.world_planet_saturn",
+					texture_width: TEX_WIDTH,
+					texture_height: TEX_HEIGHT,
+					visible_bounds_width: 320,
+					visible_bounds_height: 320,
+					visible_bounds_offset: [0, 0, 0],
+				},
+				bones: [
+					{
+						name: "planet",
+						pivot: [0, 0, 0],
+						cubes,
+					},
+					{
+						name: "rings",
+						parent: "planet",
+						pivot: [0, 0, 0],
+						rotation: [22, 0, 12],
+						cubes: ringCubes,
 					},
 				],
 			},
@@ -1228,6 +1295,57 @@ function generateJupiterTexture(): Buffer {
 	return encodeRgbaPng(TEX_WIDTH, TEX_HEIGHT, rgba)
 }
 
+function generateSaturnTexture(): Buffer {
+	const rgba = new Uint8Array(TEX_WIDTH * TEX_HEIGHT * 4)
+	for (let y = 0; y < TEX_HEIGHT; y += 1) {
+		const lat = 90 - ((y + 0.5) / TEX_HEIGHT) * 180
+		for (let x = 0; x < TEX_WIDTH; x += 1) {
+			const lon = ((x + 0.5) / TEX_WIDTH) * 360 - 180
+			const swirl = fbm2d(lon * 0.04 + 13, lat * 0.08 + 5)
+			const band = Math.sin((lat + swirl * 3.5) * 0.28)
+			const fine = Math.cos(lat * 0.65)
+			const polar = Math.abs(lat) > 70 ? -24 : 0
+			const r = 228 + band * 16 + fine * 8 + polar
+			const g = 204 + band * 18 + fine * 7 + polar
+			const b = 152 + band * 20 + fine * 6 + polar * 0.5
+			const idx = (y * TEX_WIDTH + x) * 4
+			rgba[idx] = Math.max(120, Math.min(248, Math.round(r)))
+			rgba[idx + 1] = Math.max(110, Math.min(236, Math.round(g)))
+			rgba[idx + 2] = Math.max(86, Math.min(204, Math.round(b)))
+			rgba[idx + 3] = 255
+		}
+	}
+	return encodeRgbaPng(TEX_WIDTH, TEX_HEIGHT, rgba)
+}
+
+function generateEuropaTexture(): Buffer {
+	const rgba = new Uint8Array(TEX_WIDTH * TEX_HEIGHT * 4)
+	for (let y = 0; y < TEX_HEIGHT; y += 1) {
+		const lat = 90 - ((y + 0.5) / TEX_HEIGHT) * 180
+		for (let x = 0; x < TEX_WIDTH; x += 1) {
+			const lon = ((x + 0.5) / TEX_WIDTH) * 360 - 180
+			const n = fbm2d(lon * 0.045 + 3, lat * 0.045 + 19)
+			const crack1 = Math.abs(Math.sin(lon * 0.09 + lat * 0.12 + n * 2.4))
+			const crack2 = Math.abs(Math.sin(lon * 0.07 - lat * 0.14 - n * 2.1))
+			const isLinea = crack1 < 0.075 || crack2 < 0.065
+			let r = 216 + n * 18
+			let g = 232 + n * 14
+			let b = 244 + n * 8
+			if (isLinea) {
+				r = 166 + n * 18
+				g = 112 + n * 14
+				b = 88 + n * 12
+			}
+			const idx = (y * TEX_WIDTH + x) * 4
+			rgba[idx] = Math.max(96, Math.min(248, Math.round(r)))
+			rgba[idx + 1] = Math.max(82, Math.min(250, Math.round(g)))
+			rgba[idx + 2] = Math.max(72, Math.min(255, Math.round(b)))
+			rgba[idx + 3] = 255
+		}
+	}
+	return encodeRgbaPng(TEX_WIDTH, TEX_HEIGHT, rgba)
+}
+
 function generateOreBlockTexture(
 	baseRgb: [number, number, number],
 	veinRgb: [number, number, number],
@@ -1542,6 +1660,10 @@ await mkdir(BLOCK_TEXTURES_DIR, { recursive: true })
 await mkdir(ITEM_TEXTURES_DIR, { recursive: true })
 
 await writeFile(MODEL_PATH, `${JSON.stringify(generateSphereGeo())}\n`)
+await writeFile(
+	path.join(MODELS_DIR, "planet_saturn.geo.json"),
+	`${JSON.stringify(generateSaturnGeo())}\n`,
+)
 await writeFile(ROCKET_MODEL_PATH, `${JSON.stringify(generateRocketGeo())}\n`)
 
 const mobs = generateMobAssets()
@@ -1593,6 +1715,14 @@ await writeFile(
 await writeFile(
 	path.join(TEXTURES_DIR, "planet_jupiter.png"),
 	generateJupiterTexture(),
+)
+await writeFile(
+	path.join(TEXTURES_DIR, "planet_saturn.png"),
+	generateSaturnTexture(),
+)
+await writeFile(
+	path.join(TEXTURES_DIR, "planet_europa.png"),
+	generateEuropaTexture(),
 )
 await writeFile(path.join(TEXTURES_DIR, "rocket.png"), generateRocketTexture())
 await writeFile(
@@ -1701,6 +1831,8 @@ async function generateLangFiles(): Promise<void> {
 		"entity.world:planet_mars.name=Mars",
 		"entity.world:planet_venus.name=Venus",
 		"entity.world:planet_jupiter.name=Jupiter",
+		"entity.world:planet_saturn.name=Saturn",
+		"entity.world:planet_europa.name=Europa",
 		"entity.world:lunar_walker.name=Lunar Walker",
 		"entity.world:mars_stalker.name=Martian Stalker",
 		"entity.world:venus_wisp.name=Venusian Wisp",
@@ -1732,6 +1864,8 @@ async function generateLangFiles(): Promise<void> {
 		"world.planet.mars=Mars",
 		"world.planet.venus=Venus",
 		"world.planet.jupiter=Jupiter",
+		"world.planet.saturn=Saturn's Rings",
+		"world.planet.europa=Europa (Ice Moon)",
 		"world.planet.orbit=Orbit (Space View)",
 		"world.ui.title=Space Navigation Remote",
 		"world.ui.btn.planets=Planets & Space",
@@ -1866,6 +2000,8 @@ async function generateLangFiles(): Promise<void> {
 		"entity.world:planet_mars.name=Марс",
 		"entity.world:planet_venus.name=Венера",
 		"entity.world:planet_jupiter.name=Юпитер",
+		"entity.world:planet_saturn.name=Сатурн",
+		"entity.world:planet_europa.name=Европа",
 		"entity.world:lunar_walker.name=Лунный страж",
 		"entity.world:mars_stalker.name=Марсианский охотник",
 		"entity.world:venus_wisp.name=Венерианский дух",
@@ -1897,6 +2033,8 @@ async function generateLangFiles(): Promise<void> {
 		"world.planet.mars=Марс",
 		"world.planet.venus=Венера",
 		"world.planet.jupiter=Юпитер",
+		"world.planet.saturn=Кольца Сатурна",
+		"world.planet.europa=Европа (Ледяная луна)",
 		"world.planet.orbit=Орбита (вид на планеты)",
 		"world.ui.title=Пульт навигации",
 		"world.ui.btn.planets=Планеты и Космос",

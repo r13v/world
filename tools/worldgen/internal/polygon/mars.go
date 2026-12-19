@@ -6,7 +6,6 @@ import (
 
 	"github.com/df-mc/dragonfly/server/world"
 	"github.com/df-mc/dragonfly/server/world/chunk"
-	"github.com/df-mc/dragonfly/server/world/mcdb"
 
 	"github.com/rustam/world/tools/worldgen/internal/config"
 )
@@ -65,7 +64,7 @@ func MarsSurfaceY(x, z int) int16 {
 }
 
 func generateMars(
-	db *mcdb.DB,
+	db columnStore,
 	marsDim world.Dimension,
 	mars *config.PlanetDefinition,
 	blocks blockPalette,

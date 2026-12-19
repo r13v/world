@@ -28,9 +28,9 @@ const REAL_CONFIG = JSON.parse(
 ) as PlanetsConfig
 
 describe("PlanetRegistry validation", () => {
-	it("loads real config/planets.json with all 5 planets without error", () => {
+	it("loads real config/planets.json with all 7 planets without error", () => {
 		const registry = new PlanetRegistry(REAL_CONFIG)
-		assert.equal(registry.all().length, 5)
+		assert.equal(registry.all().length, 7)
 		assert.equal(registry.getById("earth")?.dimensionId, "minecraft:overworld")
 		assert.equal(registry.getById("moon")?.dimensionId, "world:moon")
 		assert.equal(registry.getById("mars")?.dimensionId, "world:mars")
@@ -39,6 +39,10 @@ describe("PlanetRegistry validation", () => {
 		assert.equal(registry.getById("venus")?.fogId, "world:venus_fog")
 		assert.equal(registry.getById("jupiter")?.dimensionId, "world:jupiter")
 		assert.equal(registry.getById("jupiter")?.gravity, 2.5)
+		assert.equal(registry.getById("saturn")?.dimensionId, "world:saturn")
+		assert.equal(registry.getById("saturn")?.gravity, 0.45)
+		assert.equal(registry.getById("europa")?.dimensionId, "world:europa")
+		assert.equal(registry.getById("europa")?.gravity, 0.134)
 	})
 
 	it("rejects invalid captureRadius <= radius", () => {

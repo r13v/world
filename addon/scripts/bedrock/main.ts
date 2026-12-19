@@ -270,20 +270,40 @@ function applyFog(player: Player, fogId: string | null): void {
 	}
 }
 
-function ensureOrbitPlanetsSpawned(player: Player, dimension: Dimension): void {
+function ensureOrbitPlanetsSpawned(
+	player: Player,
+	dimension: Dimension,
+	attempt = 0,
+): void {
 	ensureIssStationBuilt(dimension, player)
+	let pendingChunk = false
 	for (const planet of registry.all()) {
 		const { entityId, center } = planet.orbit
 		if (dimension.getEntities({ type: entityId }).length > 0) {
 			continue
 		}
 		try {
+			if (!dimension.getBlock(center)) {
+				pendingChunk = true
+				continue
+			}
 			dimension.spawnEntity(entityId, center)
 		} catch (err) {
-			player.sendMessage(
-				`[world] ERROR spawning ${entityId}: ${formatError(err)}`,
-			)
+			if (attempt < 12) {
+				pendingChunk = true
+			} else if (player.isValid) {
+				player.sendMessage(
+					`[world] ERROR spawning ${entityId}: ${formatError(err)}`,
+				)
+			}
 		}
+	}
+	if (pendingChunk && attempt < 12) {
+		system.runTimeout(() => {
+			if (player.isValid && player.dimension.id === dimension.id) {
+				ensureOrbitPlanetsSpawned(player, dimension, attempt + 1)
+			}
+		}, 5)
 	}
 }
 

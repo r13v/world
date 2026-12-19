@@ -55,6 +55,7 @@ func ensureCustomBlocksRegistered() {
 		world.RegisterBlock(lunarTitaniumBlock)
 		world.RegisterBlock(marsCrimsonBlock)
 		world.RegisterBlock(venusSulfurBlock)
+		world.DefaultBlockRegistry.Finalize()
 	})
 }
 

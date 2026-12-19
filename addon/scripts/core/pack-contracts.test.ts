@@ -139,4 +139,59 @@ describe("Bedrock pack cross-file contracts", () => {
 			}
 		}
 	})
+
+	it("keeps en_US.lang and ru_RU.lang keys and placeholders in exact parity", () => {
+		const parseLang = (file: string): Map<string, string> => {
+			const map = new Map<string, string>()
+			for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+				const trimmed = line.trim()
+				if (!trimmed || trimmed.startsWith("#")) {
+					continue
+				}
+				const eq = trimmed.indexOf("=")
+				if (eq > 0) {
+					map.set(trimmed.slice(0, eq), trimmed.slice(eq + 1))
+				}
+			}
+			return map
+		}
+		const en = parseLang(path.join(RP_DIR, "texts", "en_US.lang"))
+		const ru = parseLang(path.join(RP_DIR, "texts", "ru_RU.lang"))
+
+		for (const [k, enVal] of en) {
+			const ruVal = ru.get(k)
+			assert.ok(ruVal !== undefined, `Missing RU translation for key ${k}`)
+			const enPh = (enVal.match(/%\d+/g) ?? []).sort()
+			const ruPh = (ruVal.match(/%\d+/g) ?? []).sort()
+			assert.deepEqual(
+				ruPh,
+				enPh,
+				`Placeholder mismatch between en_US and ru_RU for key ${k}`,
+			)
+		}
+		for (const k of ru.keys()) {
+			assert.ok(en.has(k), `Missing EN translation for key ${k}`)
+		}
+	})
+
+	it("avoids literal lang keys in minecraft:boss.name", () => {
+		const entityDir = path.join(BP_DIR, "entities")
+		for (const name of readdirSync(entityDir)) {
+			if (!name.endsWith(".json")) {
+				continue
+			}
+			const parsed = readJson<{
+				"minecraft:entity": {
+					description: { identifier: string }
+					components?: { "minecraft:boss"?: { name?: string } }
+				}
+			}>(path.join(entityDir, name))
+			const bossName =
+				parsed["minecraft:entity"].components?.["minecraft:boss"]?.name
+			assert.ok(
+				!bossName?.startsWith("entity."),
+				`${name} minecraft:boss.name should be omitted so Bedrock translates entity.*.name`,
+			)
+		}
+	})
 })

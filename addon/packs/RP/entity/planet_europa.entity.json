@@ -1,0 +1,24 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "world:planet_europa",
+			"materials": {
+				"default": "entity_nocull"
+			},
+			"textures": {
+				"default": "textures/entity/planet_europa"
+			},
+			"geometry": {
+				"default": "geometry.world_planet_sphere"
+			},
+			"animations": {
+				"spin": "animation.world_planet.spin"
+			},
+			"scripts": {
+				"animate": ["spin"]
+			},
+			"render_controllers": ["controller.render.world_planet"]
+		}
+	}
+}

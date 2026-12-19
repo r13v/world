@@ -14,7 +14,13 @@ import {
 import type { PlanetRegistry } from "../core/planet-registry.ts"
 import { getOxygenExclusions } from "./oxygen-bases.ts"
 
-const METEOR_ALLOWED_PLANETS = new Set(["earth", "moon", "mars", "venus"])
+const METEOR_ALLOWED_PLANETS = new Set([
+	"earth",
+	"moon",
+	"mars",
+	"venus",
+	"europa",
+])
 const COMPASS_DIRS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"] as const
 
 function directionCode(dx: number, dz: number): string {
@@ -129,7 +135,7 @@ export function triggerMeteoriteDropNear(
 	if (planet.id === "earth") {
 		exclusions.push(...earthCities)
 	} else {
-		// Protect pre-built Moon/Mars/Venus surface biodomes anchored at (0, 0).
+		// Protect pre-built Moon/Mars/Venus/Europa surface biodomes anchored at (0, 0).
 		exclusions.push({ x: 0, z: 0, radius: 18 })
 	}
 

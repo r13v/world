@@ -1,8 +1,10 @@
 package polygon
 
 import (
+	"bytes"
 	"log/slog"
 	"math"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -232,5 +234,193 @@ func TestGenerateEarthMoonMarsAndCustomDimensions(t *testing.T) {
 		entries["world:venus"] != VenusDimID ||
 		entries["world:jupiter"] != JupiterDimID {
 		t.Fatalf("unexpected custom dimension IDs: %#v", entries)
+	}
+}
+
+func TestPatchPlanetsAddsSaturnAndEuropaWithoutClobberingExistingData(t *testing.T) {
+	tmp := t.TempDir()
+	worldDir := filepath.Join(tmp, "world")
+
+	baseCfg := &config.PlanetsConfig{
+		Orbit: config.OrbitDimensionConfig{
+			DimensionID:        "world:orbit",
+			DimensionNumericID: OrbitDimID,
+			Spawn:              config.Vec3{X: 0, Y: 65, Z: 0},
+			FogID:              "world:orbit_fog",
+			FogUserID:          "world_orbit",
+		},
+		Planets: []config.PlanetDefinition{
+			{
+				ID:          "earth",
+				DimensionID: "minecraft:overworld",
+				Bounds:      config.PlanetBounds{MinX: -16, MaxX: 16, MinZ: -16, MaxZ: 16},
+				GeoBounds:   config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
+			},
+			{
+				ID:                 "moon",
+				DimensionID:        "world:moon",
+				DimensionNumericID: MoonDimID,
+				Bounds:             config.PlanetBounds{MinX: -16, MaxX: 16, MinZ: -16, MaxZ: 16},
+				GeoBounds:          config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
+			},
+		},
+	}
+
+	if err := Generate(Options{
+		WorldName: "Patch Base Test",
+		WorldDir:  worldDir,
+		Config:    baseCfg,
+		EarthDEM:  syntheticGlobalDEM{},
+	}); err != nil {
+		t.Fatalf("Generate base world failed: %v", err)
+	}
+
+	// Write a sentinel NBT payload into world:moon to verify PatchPlanets preserves existing dimension entries.
+	sentinel := []byte("sentinel-moon-limbo")
+	ldbWrite, err := leveldb.OpenFile(filepath.Join(worldDir, "db"), nil)
+	if err != nil {
+		t.Fatalf("open leveldb for sentinel: %v", err)
+	}
+	if err := ldbWrite.Put([]byte("world:moon"), sentinel, nil); err != nil {
+		_ = ldbWrite.Close()
+		t.Fatalf("put sentinel: %v", err)
+	}
+	if err := ldbWrite.Close(); err != nil {
+		t.Fatalf("close leveldb: %v", err)
+	}
+
+	expandedCfg := &config.PlanetsConfig{
+		Orbit: baseCfg.Orbit,
+		Planets: append(append([]config.PlanetDefinition{}, baseCfg.Planets...),
+			config.PlanetDefinition{
+				ID:                 "saturn",
+				DimensionID:        "world:saturn",
+				DimensionNumericID: SaturnDimID,
+				Bounds:             config.PlanetBounds{MinX: -16, MaxX: 16, MinZ: -16, MaxZ: 16},
+				GeoBounds:          config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
+			},
+			config.PlanetDefinition{
+				ID:                 "europa",
+				DimensionID:        "world:europa",
+				DimensionNumericID: EuropaDimID,
+				Bounds:             config.PlanetBounds{MinX: -16, MaxX: 16, MinZ: -16, MaxZ: 16},
+				GeoBounds:          config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
+			},
+		),
+	}
+
+	// Record level.dat bytes + plant a stale pack file to verify PatchPlanets leaves level.dat
+	// untouched byte-for-byte while cleaning stale pack files.
+	levelDatPath := filepath.Join(worldDir, "level.dat")
+	levelDatBefore, err := os.ReadFile(levelDatPath) //nolint:gosec // Test temp directory path.
+	if err != nil {
+		t.Fatalf("read level.dat before patch: %v", err)
+	}
+	stalePackFile := filepath.Join(worldDir, "behavior_packs", "world_bp", "stale_old.json")
+	if err := os.MkdirAll(filepath.Dir(stalePackFile), 0o750); err != nil {
+		t.Fatalf("mkdir stale pack dir: %v", err)
+	}
+	if err := os.WriteFile(stalePackFile, []byte("{}"), 0o600); err != nil {
+		t.Fatalf("write stale pack file: %v", err)
+	}
+	freshBP := filepath.Join(tmp, "fresh_bp")
+	if err := os.MkdirAll(freshBP, 0o750); err != nil {
+		t.Fatalf("mkdir fresh bp: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(freshBP, "manifest.json"), []byte(`{"ok":true}`), 0o600); err != nil {
+		t.Fatalf("write fresh manifest: %v", err)
+	}
+
+	if err := PatchPlanets(PatchOptions{
+		WorldDir:        worldDir,
+		Config:          expandedCfg,
+		PlanetIDs:       []string{"saturn", "europa", "saturn"},
+		BehaviorPackDir: freshBP,
+	}); err != nil {
+		t.Fatalf("PatchPlanets failed: %v", err)
+	}
+
+	levelDatAfter, err := os.ReadFile(levelDatPath) //nolint:gosec // Test temp directory path.
+	if err != nil {
+		t.Fatalf("read level.dat after patch: %v", err)
+	}
+	if !bytes.Equal(levelDatBefore, levelDatAfter) {
+		t.Fatalf("PatchPlanets modified level.dat (before %d bytes, after %d bytes)", len(levelDatBefore), len(levelDatAfter))
+	}
+	if _, err := os.Stat(stalePackFile); !os.IsNotExist(err) {
+		t.Fatalf("stale pack file was not removed during PatchPlanets pack sync")
+	}
+
+	db, err := mcdb.Config{Log: slog.New(slog.DiscardHandler)}.Open(worldDir)
+	if err != nil {
+		t.Fatalf("reopen patched mcdb: %v", err)
+	}
+	seaLanternRID := world.BlockRuntimeID(block.SeaLantern{})
+	waterRID := world.BlockRuntimeID(block.Water{Still: true, Depth: 8})
+
+	// Existing Earth chunk must still exist.
+	if _, err := db.LoadColumn(world.ChunkPos{0, 0}, world.Overworld); err != nil {
+		t.Fatalf("existing Overworld chunk lost after patch: %v", err)
+	}
+
+	saturnDim, ok := world.DimensionByID(int(SaturnDimID))
+	if !ok {
+		t.Fatalf("saturn dimension %d not registered", SaturnDimID)
+	}
+	saturnCol, err := db.LoadColumn(world.ChunkPos{0, 0}, saturnDim)
+	if err != nil {
+		t.Fatalf("load patched Saturn chunk: %v", err)
+	}
+	if got := saturnCol.Chunk.Block(0, saturnDeckY, 0, 0); got != seaLanternRID {
+		t.Fatalf("Saturn Ring Station center mismatch: got %d want sea_lantern (%d)", got, seaLanternRID)
+	}
+
+	europaDim, ok := world.DimensionByID(int(EuropaDimID))
+	if !ok {
+		t.Fatalf("europa dimension %d not registered", EuropaDimID)
+	}
+	europaCol, err := db.LoadColumn(world.ChunkPos{0, 0}, europaDim)
+	if err != nil {
+		t.Fatalf("load patched Europa chunk: %v", err)
+	}
+	if got := europaCol.Chunk.Block(0, 74, 0, 0); got != seaLanternRID {
+		t.Fatalf("Europa Ice Base center mismatch: got %d want sea_lantern (%d)", got, seaLanternRID)
+	}
+	airRID := world.BlockRuntimeID(block.Air{})
+	if got := europaCol.Chunk.Block(0, 75, 9, 0); got != airRID {
+		t.Fatalf("Europa Ice Base airlock doorway must be air (%d), got %d", airRID, got)
+	}
+	if got := europaCol.Chunk.Block(5, 60, 0, 0); got != waterRID {
+		t.Fatalf("Europa subsurface ocean mismatch at (5,60,0): got %d want water (%d)", got, waterRID)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("close patched mcdb: %v", err)
+	}
+
+	ldb, err := leveldb.OpenFile(filepath.Join(worldDir, "db"), &opt.Options{ReadOnly: true})
+	if err != nil {
+		t.Fatalf("open patched raw leveldb: %v", err)
+	}
+	defer func() { _ = ldb.Close() }()
+
+	gotSentinel, err := ldb.Get([]byte("world:moon"), nil)
+	if err != nil || string(gotSentinel) != string(sentinel) {
+		t.Fatalf("existing world:moon entry was clobbered: got %q err=%v", string(gotSentinel), err)
+	}
+
+	rawTable, err := ldb.Get([]byte("DimensionNameIdTable"), nil)
+	if err != nil {
+		t.Fatalf("get patched DimensionNameIdTable: %v", err)
+	}
+	var decoded map[string]any
+	if err := nbt.UnmarshalEncoding(rawTable, &decoded, nbt.LittleEndian); err != nil {
+		t.Fatalf("unmarshal patched DimensionNameIdTable: %v", err)
+	}
+	entries, ok := decoded["entries"].(map[string]any)
+	if !ok {
+		t.Fatalf("patched DimensionNameIdTable missing entries map: %#v", decoded)
+	}
+	if entries["world:saturn"] != SaturnDimID || entries["world:europa"] != EuropaDimID {
+		t.Fatalf("missing saturn/europa in DimensionNameIdTable: %#v", entries)
 	}
 }

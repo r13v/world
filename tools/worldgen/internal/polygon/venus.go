@@ -6,7 +6,6 @@ import (
 
 	"github.com/df-mc/dragonfly/server/world"
 	"github.com/df-mc/dragonfly/server/world/chunk"
-	"github.com/df-mc/dragonfly/server/world/mcdb"
 
 	"github.com/rustam/world/tools/worldgen/internal/config"
 )
@@ -53,7 +52,7 @@ func VenusSurfaceY(x, z int) int16 {
 }
 
 func generateVenus(
-	db *mcdb.DB,
+	db columnStore,
 	venusDim world.Dimension,
 	venus *config.PlanetDefinition,
 	blocks blockPalette,

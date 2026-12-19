@@ -437,6 +437,26 @@
 			"lat": 0,
 			"lon": 0,
 			"kind": "jupiter_station"
+		},
+		{
+			"id": "saturn_ring_port",
+			"name": "Saturn Ring Station",
+			"nameRu": "Станция в Кольцах Сатурна",
+			"region": "space",
+			"planetId": "saturn",
+			"lat": 0,
+			"lon": 0,
+			"kind": "saturn_ring_port"
+		},
+		{
+			"id": "europa_ice_base",
+			"name": "Europa Ice Research Base",
+			"nameRu": "Ледяная база Европы",
+			"region": "space",
+			"planetId": "europa",
+			"lat": 0,
+			"lon": 0,
+			"kind": "europa_ice_base"
 		}
 	]
 }

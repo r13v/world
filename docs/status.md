@@ -4,8 +4,8 @@
 
 ## Статус
 
-- **Текущая веха:** M8a — Fun & Multiplayer Add-On Pack: 2-местный Космо-ровер (`world:rover`), Джетпак (`world:jetpack`), Лазер-бур 3×3 (`world:mining_laser`), падающие метеориты с сундуками лута (`>45` бл. от городов/баз), мини-игры в Пульте (Прятки с радаром Горячо/Холодно + Гонка на Эверест и марсианский Олимп), Паспорт исследователя с наградами и титулами, Космо-пёс (`world:space_dog`), Генератор кислорода (купол 25 бл. в чистом ECS), станция МКС на `world:orbit`, босс Марсианский Титан + Грави-меч, именные городские торговцы сувенирами (`world:city_merchant`)
-- **Следующая веха:** M8b — Кольца Сатурна (`world:saturn`, `1005`) + ледяная Европа (`world:europa`, `1006`) + быстрый LevelDB-патчер планет на Go (добавит 2 измерения в `world_solar_system_m6` за ~2 сек без пересборки Земли)
+- **Текущая веха:** M8 (M8a + M8b завершены) — 7 играбельных миров (Земля 6×, Луна, Марс, Венера, Юпитер, **Кольца Сатурна `1005`**, **Европа `1006`** + МКС на орбите), быстрый Go LevelDB-патчер планет (`worldgen -mode patch-planets`, ~1 сек без пересборки Земли), Ровер, Джетпак, Лазер 3×3, метеориты, мини-игры, Паспорт с наградами и титулами, Космо-пёс, Генератор кислорода, босс Марсианский Титан + Грави-меч и именные городские торговцы
+- **Следующая веха:** Совместный плейтест M8 в Bedrock (`world_solar_system_m6`) и дальнейшее расширение по отзывам игроков
 - **Целевая версия платформы:** Minecraft Bedrock Edition `26.x` для Windows (локальный тестовый клиент: `1.26.6501.0` / `26.65` через `~/Games/bedrock-mac/`)
 
 ## Принятые решения
@@ -16,13 +16,14 @@
 - **Живая Земля (`6×`, `12288×6144`, `zoom=5`):** 18 стандартных биомов Bedrock (`birch_forest`, `snowy_taiga`, `bamboo_jungle`, `sunflower_plains`, `deep_ocean` и др.), процедурные леса (ели, дубы, берёзы, джунгли, акации, кактусы, цветы), 106 городов и классических деревень с грядками и колодцами, авто-таблички (`standing_sign`) с названием города и живые жители + железный голем (`DifficultyEasy`).
 - **Кастомные руды, крафт и мобы:** 3 руды-блока (`world:lunar_titanium_ore`, `world:mars_crimson_ore`, `world:venus_sulfur_ore`) вшиваются прямо в LevelDB чанки генератором Go (`world.CustomBlock`), 6 рецептов верстака/печи и 3 уникальных 3D-моба (`world:lunar_walker`, `world:mars_stalker`, `world:venus_wisp`) с контролируемым спавном.
 - **M8a (гаджеты, кооператив, базы, босс и торговцы):** логика купола O2 (`inOxygenZone`), наград Паспорта, радара мини-игр и безопасной зоны метеоритов вынесена в чистый [gameplay.ts](file:///Users/user/Projects/world/addon/scripts/core/gameplay.ts); рантайм разбит на 7 модулей (`gadgets`, `oxygen-bases`, `iss-station`, `meteorites`, `minigames`, `boss-and-pets`, `merchants`); добавлены 4 процедурные 3D-модели (`rover`, `space_dog`, `mars_titan`, `city_merchant`), 5 рецептов крафта и полный RU/EN `.lang`.
-- **Линтеры, тесты и git-хуки:** `mise.toml` + `mise.lock` + `[deps.pnpm]`, `mise run verify` (`tsc`, Biome, Knip, `36` TS-тестов включая контрактные инварианты паков и M8a-правила, `golangci-lint`, Go round-trip тесты 5 измерений + руд, `mct validate` — 0 ошибок, 0 предупреждений), `mise run hooks:install` ставит `.git/hooks/pre-commit` (`typecheck` + `biome` + `knip` + `golangci-lint`).
+- **M8b (Сатурн, Европа и быстрый LevelDB-патчер):** добавлены Кольца Сатурна (`world:saturn`, `1005`, `0.45g`, концентрические кольца ледяных и золотых астероидов, 3D-планета с настоящими кольцами на орбите) и Европа (`world:europa`, `1006`, `0.134g`, потрескавшаяся ледяная кора + подлёдный светящийся океан + шахта ныряния). Режим `worldgen -mode patch-planets` пишет чанки напрямую в `worldDir/db` через `leveldb.OpenFile` за ~1 сек, не касаясь `level.dat` и существующих измерений.
+- **Линтеры, тесты и git-хуки:** `mise.toml` + `mise.lock` + `[deps.pnpm]`, `mise run verify` (`tsc`, Biome, Knip, `38` TS-тестов включая контрактные инварианты паков, `.lang`-паритет и M8-правила, `golangci-lint`, Go round-trip тесты 7 измерений + `PatchPlanets`, `mct validate` — 0 ошибок, 0 предупреждений), `mise run hooks:install` ставит `.git/hooks/pre-commit` (`typecheck` + `biome` + `knip` + `golangci-lint`).
 - **Локальное тестирование:** Windows Bedrock (`26.65`) запускается локально через `~/Games/bedrock-mac/`; GDK-папка общих паков находится в `bottles/Bedrock-Standalone/drive_c/users/<user>/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang`.
 
 ## Следующий шаг
 
-1. При необходимости закоммитить M8a (`land`), либо сразу запустить **M8b** (Кольца Сатурна `1005` + Европа `1006` + быстрый Go LevelDB-патчер).
-2. Открыть мир `world_solar_system_m6` в Bedrock (`~/Games/bedrock-mac/`) — свежие паки M8a уже синхронизированы (`0 diffs`).
+1. Закоммитить M8b (`land`) по запросу пользователя.
+2. Запустить Bedrock (`~/Games/bedrock-mac/`) и открыть `world_solar_system_m6` — все 7 планет (включая пропатченные Сатурн и Европу) и паки M8a+M8b уже внутри.
 
 ## Открытые вопросы
 

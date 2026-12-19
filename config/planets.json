@@ -119,6 +119,52 @@
 				"radius": 22,
 				"captureRadius": 28
 			}
+		},
+		{
+			"id": "saturn",
+			"dimensionId": "world:saturn",
+			"dimensionNumericId": 1005,
+			"bounds": { "minX": -128, "maxX": 128, "minZ": -128, "maxZ": 128 },
+			"geoBounds": {
+				"minLat": -90,
+				"maxLat": 90,
+				"minLon": -180,
+				"maxLon": 180
+			},
+			"atmosphereTopY": 260,
+			"landingY": 112,
+			"gravity": 0.45,
+			"breathable": false,
+			"fogId": "world:saturn_fog",
+			"orbit": {
+				"entityId": "world:planet_saturn",
+				"center": { "x": -22, "y": 114, "z": -52 },
+				"radius": 19,
+				"captureRadius": 25
+			}
+		},
+		{
+			"id": "europa",
+			"dimensionId": "world:europa",
+			"dimensionNumericId": 1006,
+			"bounds": { "minX": -128, "maxX": 128, "minZ": -128, "maxZ": 128 },
+			"geoBounds": {
+				"minLat": -90,
+				"maxLat": 90,
+				"minLon": -180,
+				"maxLon": 180
+			},
+			"atmosphereTopY": 220,
+			"landingY": 96,
+			"gravity": 0.134,
+			"breathable": false,
+			"fogId": "world:europa_fog",
+			"orbit": {
+				"entityId": "world:planet_europa",
+				"center": { "x": 52, "y": 112, "z": -16 },
+				"radius": 6,
+				"captureRadius": 11
+			}
 		}
 	]
 }
