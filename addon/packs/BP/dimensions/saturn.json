@@ -13,7 +13,7 @@
 				"generator_type": "void"
 			},
 			"minecraft:default_biome": {
-				"biome": "minecraft:stony_peaks"
+				"biome": "minecraft:plains"
 			},
 			"minecraft:clouds": {
 				"height": 72

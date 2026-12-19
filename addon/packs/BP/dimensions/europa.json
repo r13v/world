@@ -13,7 +13,7 @@
 				"generator_type": "void"
 			},
 			"minecraft:default_biome": {
-				"biome": "minecraft:frozen_ocean"
+				"biome": "minecraft:plains"
 			},
 			"minecraft:clouds": {
 				"height": -512

@@ -169,6 +169,11 @@ func PatchPlanets(opts PatchOptions) (retErr error) {
 			return fmt.Errorf("sync resource pack: %w", err)
 		}
 	}
+	if opts.BehaviorPackDir != "" || opts.ResourcePackDir != "" {
+		if err := writePackRefs(opts.WorldDir); err != nil {
+			return fmt.Errorf("update pack refs: %w", err)
+		}
+	}
 	return nil
 }
 
