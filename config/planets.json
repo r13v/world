@@ -1,0 +1,52 @@
+{
+	"orbit": {
+		"dimensionId": "world:orbit",
+		"spawn": { "x": 0, "y": 65, "z": 0 },
+		"fogId": "world:orbit_fog",
+		"fogUserId": "world_orbit"
+	},
+	"planets": [
+		{
+			"id": "earth",
+			"dimensionId": "minecraft:overworld",
+			"bounds": { "minX": -512, "maxX": 512, "minZ": -256, "maxZ": 256 },
+			"geoBounds": {
+				"minLat": -90,
+				"maxLat": 90,
+				"minLon": -180,
+				"maxLon": 180
+			},
+			"atmosphereTopY": 300,
+			"landingY": 160,
+			"gravity": 1.0,
+			"breathable": true,
+			"orbit": {
+				"entityId": "world:planet_earth",
+				"center": { "x": 0, "y": 68, "z": 42 },
+				"radius": 25,
+				"captureRadius": 32
+			}
+		},
+		{
+			"id": "moon",
+			"dimensionId": "world:moon",
+			"bounds": { "minX": -256, "maxX": 256, "minZ": -128, "maxZ": 128 },
+			"geoBounds": {
+				"minLat": -90,
+				"maxLat": 90,
+				"minLon": -180,
+				"maxLon": 180
+			},
+			"atmosphereTopY": 220,
+			"landingY": 66,
+			"gravity": 0.165,
+			"breathable": false,
+			"orbit": {
+				"entityId": "world:planet_moon",
+				"center": { "x": 30, "y": 76, "z": 22 },
+				"radius": 7,
+				"captureRadius": 12
+			}
+		}
+	]
+}

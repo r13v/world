@@ -16,7 +16,8 @@
 		"check": "biome check .",
 		"check:fix": "biome check --write .",
 		"knip": "knip",
-		"verify": "pnpm run typecheck && pnpm run check && pnpm run knip"
+		"test": "node --test --test-reporter=dot \"addon/scripts/**/*.test.ts\"",
+		"verify": "pnpm run typecheck && pnpm run check && pnpm run knip && pnpm test"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.11",

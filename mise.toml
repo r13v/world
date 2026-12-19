@@ -40,8 +40,12 @@ run = "pnpm run check:fix"
 description = "Check unused files, exports, and dependencies with Knip"
 run = "pnpm run knip"
 
+[tasks."test:ts"]
+description = "Run TypeScript ECS core invariant tests"
+run = "pnpm test"
+
 [tasks."lint:ts"]
-description = "Run TypeScript typecheck, Biome, and Knip"
+description = "Run TypeScript typecheck, Biome, Knip, and core tests"
 run = "pnpm run verify"
 
 [tasks."lint:go"]
