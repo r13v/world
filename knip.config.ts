@@ -7,4 +7,6 @@ export default {
 		"scripts/*.ts",
 	],
 	project: ["addon/scripts/**/*.ts", "scripts/*.ts"],
+	// Invoked via its `mct` CLI binary inside scripts/validate-addon.ts.
+	ignoreDependencies: ["@minecraft/creator-tools"],
 } satisfies KnipConfig

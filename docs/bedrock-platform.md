@@ -51,8 +51,9 @@ Add-On состоит из двух папок (при упаковке — ар
 ## Подтверждено спайками (Bedrock `26.65` / `1.26.6501.0`)
 
 - **Спайк 1A (пройден):** кастомные измерения `BP/dimensions/*.json` (`format_version: "1.26.50"`, `generator_type: "void"`), `@minecraft/server@2.11.0`, `CustomCommandRegistry` и `Camera` API (`fade`, `setCamera("minecraft:free")`, `clear`) работают на стабильном API **без экспериментальных флагов**.
+- **Спайк 1B (headless-проверка пройдена):** официальный валидатор Mojang `@minecraft/creator-tools` (`mct validate`) подтвердил, что `poly_mesh` запрещён в Add-On. Геометрия сферы переведена на 200 стандартных повёрнутых `cubes` с per-face UV (`mct validate`: 0 ошибок, 0 предупреждений; headless-рендер `mct render model` подтвердил цельную сферу без зазоров).
 
 ## Непроверенные пункты (проверить в спайках M1)
 
-- Поведение `poly_mesh` и отсечения (culling) для крупной 3D-сферы планеты (`world:planet_earth`, `world:planet_moon`) и космического тумана `world:orbit_fog` в пустом измерении (Спайк 1B).
+- Поведение отсечения (culling / `visible_bounds`) для 200-кубовой сферы планеты (`world:planet_earth`, `world:planet_moon`) и космического тумана `world:orbit_fog` в живом RenderDragon `26.65` (финальная визуальная проверка Спайка 1B).
 - Совместимость выбранной Go-библиотеки записи LevelDB с форматом чанков Bedrock `26.x` (Спайк 1C).

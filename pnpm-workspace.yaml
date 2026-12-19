@@ -1,5 +1,7 @@
 allowBuilds:
+  bufferutil: false
   esbuild: true
+  utf-8-validate: false
 minimumReleaseAgeExclude:
   - globster@1.0.2
   - knip@6.57.0

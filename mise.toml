@@ -65,10 +65,15 @@ run = "pnpm run addon:assets"
 description = "Build Bedrock Behavior Pack (and Resource Pack when present) into dist/"
 run = "pnpm run addon:build"
 
+[tasks."addon:validate"]
+description = "Validate built BP/RP packs with Mojang @minecraft/creator-tools (mct validate)"
+depends = ["addon:build"]
+run = "pnpm run addon:validate"
+
 [tasks."addon:deploy"]
 description = "Build and copy packs into local Bedrock development_*_packs (override with BEDROCK_MOJANG_DIR)"
 run = "pnpm run addon:deploy"
 
 [tasks.verify]
-description = "Run full project verification (linters + addon build)"
-depends = ["lint", "addon:build"]
+description = "Run full project verification (linters + addon build + mct validate)"
+depends = ["lint", "addon:validate"]

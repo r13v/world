@@ -10,6 +10,7 @@
 	"scripts": {
 		"addon:assets": "node scripts/gen-planet-assets.ts",
 		"addon:build": "node scripts/build-addon.ts",
+		"addon:validate": "node scripts/validate-addon.ts",
 		"addon:deploy": "node scripts/build-addon.ts --deploy",
 		"typecheck": "tsc --noEmit",
 		"check": "biome check .",
@@ -19,6 +20,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.11",
+		"@minecraft/creator-tools": "0.23.1",
 		"@minecraft/server": "2.11.0",
 		"@types/node": "26.6.12",
 		"esbuild": "0.28.2",

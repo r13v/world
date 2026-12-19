@@ -3,91 +3,90 @@ import path from "node:path"
 import { deflateSync } from "node:zlib"
 
 const ROOT = process.cwd()
+const BP_DIR = path.join(ROOT, "addon", "packs", "BP")
+const RP_DIR = path.join(ROOT, "addon", "packs", "RP")
 const MODEL_PATH = path.join(
-	ROOT,
-	"addon",
-	"packs",
-	"RP",
+	RP_DIR,
 	"models",
 	"entity",
 	"planet_sphere.geo.json",
 )
-const TEXTURES_DIR = path.join(
-	ROOT,
-	"addon",
-	"packs",
-	"RP",
-	"textures",
-	"entity",
-)
+const TEXTURES_DIR = path.join(RP_DIR, "textures", "entity")
 
 const SPHERE_RADIUS_UNITS = 160 // 16 units = 1 block => 10-block radius (20-block diameter at scale 1.0)
-const LON_SEGMENTS = 24
-const LAT_SEGMENTS = 12
+const LON_SEGMENTS = 20
+const LAT_SEGMENTS = 10
+const TILE_DEPTH_UNITS = 10
 const TEX_WIDTH = 256
 const TEX_HEIGHT = 128
 
-function round4(value: number): number {
-	return Math.round(value * 10000) / 10000
+function round3(value: number): number {
+	return Math.round(value * 1000) / 1000
+}
+
+interface FaceUv {
+	uv: [number, number]
+	uv_size: [number, number]
+}
+
+interface CubeDef {
+	origin: [number, number, number]
+	size: [number, number, number]
+	pivot: [number, number, number]
+	rotation: [number, number, number]
+	uv: {
+		north: FaceUv
+		south: FaceUv
+		east: FaceUv
+		west: FaceUv
+		up: FaceUv
+		down: FaceUv
+	}
 }
 
 function generateSphereGeo(): object {
-	const positions: [number, number, number][] = []
-	const normals: [number, number, number][] = []
-	const uvs: [number, number][] = []
-	const polys: [number, number, number][][] = []
+	const cubes: CubeDef[] = []
+	const dPhi = Math.PI / LAT_SEGMENTS
+	const dTheta = (Math.PI * 2) / LON_SEGMENTS
+	const tileH = 2 * SPHERE_RADIUS_UNITS * Math.tan(dPhi / 2) * 1.08
 
-	for (let lat = 0; lat <= LAT_SEGMENTS; lat += 1) {
-		const v = lat / LAT_SEGMENTS
-		const theta = v * Math.PI // 0 (north pole) .. pi (south pole)
-		const sinTheta = Math.sin(theta)
-		const cosTheta = Math.cos(theta)
-
-		for (let lon = 0; lon <= LON_SEGMENTS; lon += 1) {
-			const u = lon / LON_SEGMENTS
-			const phi = u * Math.PI * 2
-			const nx = -sinTheta * Math.cos(phi)
-			const ny = cosTheta
-			const nz = sinTheta * Math.sin(phi)
-
-			positions.push([
-				round4(nx * SPHERE_RADIUS_UNITS),
-				round4(ny * SPHERE_RADIUS_UNITS),
-				round4(nz * SPHERE_RADIUS_UNITS),
-			])
-			normals.push([round4(nx), round4(ny), round4(nz)])
-			uvs.push([round4(u), round4(v)])
-		}
-	}
-
-	const rowStride = LON_SEGMENTS + 1
 	for (let lat = 0; lat < LAT_SEGMENTS; lat += 1) {
-		for (let lon = 0; lon < LON_SEGMENTS; lon += 1) {
-			const i0 = lat * rowStride + lon
-			const i1 = i0 + 1
-			const i2 = (lat + 1) * rowStride + lon
-			const i3 = i2 + 1
+		const latDeg = 90 - ((lat + 0.5) / LAT_SEGMENTS) * 180
+		const latRad = (latDeg * Math.PI) / 180
+		const cosLat = Math.cos(latRad)
+		const tileW = Math.max(
+			18,
+			2 * SPHERE_RADIUS_UNITS * cosLat * Math.tan(dTheta / 2) * 1.12,
+		)
 
-			if (lat === 0) {
-				polys.push([
-					[i0, i0, i0],
-					[i2, i2, i2],
-					[i3, i3, i3],
-				])
-			} else if (lat === LAT_SEGMENTS - 1) {
-				polys.push([
-					[i0, i0, i0],
-					[i2, i2, i2],
-					[i1, i1, i1],
-				])
-			} else {
-				polys.push([
-					[i0, i0, i0],
-					[i2, i2, i2],
-					[i3, i3, i3],
-					[i1, i1, i1],
-				])
-			}
+		const v0 = round3((lat / LAT_SEGMENTS) * TEX_HEIGHT)
+		const vSize = round3(TEX_HEIGHT / LAT_SEGMENTS)
+
+		for (let lon = 0; lon < LON_SEGMENTS; lon += 1) {
+			const lonDeg = ((lon + 0.5) / LON_SEGMENTS) * 360 - 180
+			const u0 = round3((lon / LON_SEGMENTS) * TEX_WIDTH)
+			const uSize = round3(TEX_WIDTH / LON_SEGMENTS)
+
+			const faceUv: FaceUv = { uv: [u0, v0], uv_size: [uSize, vSize] }
+
+			cubes.push({
+				origin: [
+					round3(-tileW / 2),
+					round3(-tileH / 2),
+					round3(-SPHERE_RADIUS_UNITS),
+				],
+				size: [round3(tileW), round3(tileH), TILE_DEPTH_UNITS],
+				pivot: [0, 0, 0],
+				rotation: [round3(latDeg), round3(lonDeg), 0],
+				uv: {
+					north: faceUv,
+					south: faceUv,
+					east: faceUv,
+					west: faceUv,
+					up: faceUv,
+					down: faceUv,
+				},
+			})
 		}
 	}
 
@@ -107,13 +106,7 @@ function generateSphereGeo(): object {
 					{
 						name: "planet",
 						pivot: [0, 0, 0],
-						poly_mesh: {
-							normalized_uvs: true,
-							positions,
-							normals,
-							uvs,
-							polys,
-						},
+						cubes,
 					},
 				],
 			},
@@ -159,15 +152,15 @@ function encodeRgbaPng(
 	const raw = Buffer.alloc(height * (1 + width * 4))
 	for (let y = 0; y < height; y += 1) {
 		const rowOffset = y * (1 + width * 4)
-		raw[rowOffset] = 0 // filter: None
+		raw[rowOffset] = 0
 		raw.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), rowOffset + 1)
 	}
 
 	const ihdr = Buffer.alloc(13)
 	ihdr.writeUInt32BE(width, 0)
 	ihdr.writeUInt32BE(height, 4)
-	ihdr[8] = 8 // bit depth
-	ihdr[9] = 6 // color type: RGBA
+	ihdr[8] = 8
+	ihdr[9] = 6
 	ihdr[10] = 0
 	ihdr[11] = 0
 	ihdr[12] = 0
@@ -190,24 +183,17 @@ interface Blob {
 }
 
 const EARTH_BLOBS: Blob[] = [
-	// North America
 	{ lat: 46, lon: -102, rx: 32, ry: 20, weight: 1.0 },
 	{ lat: 24, lon: -102, rx: 12, ry: 12, weight: 0.7 },
-	// Greenland
 	{ lat: 72, lon: -42, rx: 14, ry: 8, weight: 0.9 },
-	// South America
 	{ lat: -14, lon: -60, rx: 17, ry: 22, weight: 1.0 },
 	{ lat: -38, lon: -67, rx: 8, ry: 15, weight: 0.8 },
-	// Europe
 	{ lat: 51, lon: 14, rx: 22, ry: 12, weight: 0.9 },
-	// Africa
 	{ lat: 14, lon: 16, rx: 24, ry: 18, weight: 1.0 },
 	{ lat: -14, lon: 24, rx: 14, ry: 18, weight: 0.95 },
-	// Asia
 	{ lat: 54, lon: 84, rx: 48, ry: 18, weight: 1.0 },
 	{ lat: 30, lon: 98, rx: 28, ry: 18, weight: 0.95 },
 	{ lat: 20, lon: 78, rx: 11, ry: 12, weight: 0.85 },
-	// Australia
 	{ lat: -25, lon: 134, rx: 18, ry: 11, weight: 0.95 },
 ]
 
@@ -231,6 +217,55 @@ function continentScore(lat: number, lon: number): number {
 	return score + coastNoise
 }
 
+function sampleEarthRgb(lat: number, lon: number): [number, number, number] {
+	let r: number
+	let g: number
+	let b: number
+
+	if (Math.abs(lat) > 76 + 3 * Math.sin(lon * 0.15)) {
+		r = 235
+		g = 242
+		b = 248
+	} else {
+		const land = continentScore(lat, lon)
+		if (land > 0.52) {
+			const arid = Math.abs(lat - 22) < 13 && lon > -15 && lon < 65 ? 1 : 0
+			if (land > 1.05) {
+				r = 148
+				g = 136
+				b = 118
+			} else if (arid === 1) {
+				r = 204
+				g = 179
+				b = 122
+			} else {
+				r = 56
+				g = 132
+				b = 64
+			}
+		} else if (land > 0.45) {
+			r = 32
+			g = 104
+			b = 172
+		} else {
+			r = 16
+			g = 56
+			b = 128
+		}
+	}
+
+	const cloud =
+		Math.sin(lon * 0.11 + lat * 0.21) * Math.cos(lon * 0.07 - lat * 0.16)
+	if (cloud > 0.62) {
+		const alpha = Math.min(0.65, (cloud - 0.62) * 2.1)
+		r = Math.round(r * (1 - alpha) + 245 * alpha)
+		g = Math.round(g * (1 - alpha) + 248 * alpha)
+		b = Math.round(b * (1 - alpha) + 255 * alpha)
+	}
+
+	return [r, g, b]
+}
+
 function generateEarthTexture(): Buffer {
 	const rgba = new Uint8Array(TEX_WIDTH * TEX_HEIGHT * 4)
 
@@ -239,59 +274,7 @@ function generateEarthTexture(): Buffer {
 		for (let x = 0; x < TEX_WIDTH; x += 1) {
 			const lon = ((x + 0.5) / TEX_WIDTH) * 360 - 180
 			const idx = (y * TEX_WIDTH + x) * 4
-
-			let r: number
-			let g: number
-			let b: number
-
-			if (Math.abs(lat) > 76 + 3 * Math.sin(lon * 0.15)) {
-				// Polar ice caps
-				r = 235
-				g = 242
-				b = 248
-			} else {
-				const land = continentScore(lat, lon)
-				if (land > 0.52) {
-					const arid = Math.abs(lat - 22) < 13 && lon > -15 && lon < 65 ? 1 : 0
-					if (land > 1.05) {
-						// Mountains
-						r = 148
-						g = 136
-						b = 118
-					} else if (arid === 1) {
-						// Sahara / Arabia
-						r = 204
-						g = 179
-						b = 122
-					} else {
-						// Temperate / tropical green
-						r = 56
-						g = 132
-						b = 64
-					}
-				} else if (land > 0.45) {
-					// Shallow coastal shelf
-					r = 32
-					g = 104
-					b = 172
-				} else {
-					// Deep ocean
-					r = 16
-					g = 56
-					b = 128
-				}
-			}
-
-			// Subtle white cloud bands
-			const cloud =
-				Math.sin(lon * 0.11 + lat * 0.21) * Math.cos(lon * 0.07 - lat * 0.16)
-			if (cloud > 0.62) {
-				const alpha = Math.min(0.65, (cloud - 0.62) * 2.1)
-				r = Math.round(r * (1 - alpha) + 245 * alpha)
-				g = Math.round(g * (1 - alpha) + 248 * alpha)
-				b = Math.round(b * (1 - alpha) + 255 * alpha)
-			}
-
+			const [r, g, b] = sampleEarthRgb(lat, lon)
 			rgba[idx] = r
 			rgba[idx + 1] = g
 			rgba[idx + 2] = b
@@ -310,12 +293,10 @@ interface Crater {
 }
 
 const MOON_FEATURES: Crater[] = [
-	// Dark maria
 	{ lat: 24, lon: -18, r: 28, dark: 38 },
 	{ lat: 14, lon: 22, r: 22, dark: 34 },
 	{ lat: -12, lon: -32, r: 20, dark: 30 },
 	{ lat: 36, lon: 34, r: 16, dark: 28 },
-	// Smaller craters
 	{ lat: -42, lon: -10, r: 9, dark: 24 },
 	{ lat: 10, lon: -65, r: 11, dark: 22 },
 	{ lat: -22, lon: 75, r: 12, dark: 26 },
@@ -351,7 +332,6 @@ function generateMoonTexture(): Buffer {
 					const t = dist / f.r
 					shade -= f.dark * (1 - t * t)
 				} else if (dist < f.r * 1.18) {
-					// Bright crater rim
 					shade += 10
 				}
 			}
@@ -367,6 +347,43 @@ function generateMoonTexture(): Buffer {
 	return encodeRgbaPng(TEX_WIDTH, TEX_HEIGHT, rgba)
 }
 
+function generatePackIcon(): Buffer {
+	const size = 64
+	const rgba = new Uint8Array(size * size * 4)
+	const cx = size / 2
+	const cy = size / 2
+	const radius = 24
+
+	for (let y = 0; y < size; y += 1) {
+		for (let x = 0; x < size; x += 1) {
+			const idx = (y * size + x) * 4
+			const dx = (x + 0.5 - cx) / radius
+			const dy = (y + 0.5 - cy) / radius
+			const rSq = dx * dx + dy * dy
+
+			if (rSq <= 1) {
+				const dz = Math.sqrt(1 - rSq)
+				const lat = Math.asin(-dy) * (180 / Math.PI)
+				const lon = Math.atan2(dx, dz) * (180 / Math.PI) + 15
+				const [r, g, b] = sampleEarthRgb(lat, lon)
+				const shade = Math.max(0.28, dx * -0.35 + -dy * 0.35 + dz * 0.85)
+				rgba[idx] = Math.min(255, Math.round(r * shade))
+				rgba[idx + 1] = Math.min(255, Math.round(g * shade))
+				rgba[idx + 2] = Math.min(255, Math.round(b * shade))
+				rgba[idx + 3] = 255
+			} else {
+				const star = ((x * 73 + y * 151) % 97 === 0 ? 210 : 8) as number
+				rgba[idx] = star === 210 ? 210 : 5
+				rgba[idx + 1] = star === 210 ? 220 : 8
+				rgba[idx + 2] = star === 210 ? 245 : 20
+				rgba[idx + 3] = 255
+			}
+		}
+	}
+
+	return encodeRgbaPng(size, size, rgba)
+}
+
 await mkdir(path.dirname(MODEL_PATH), { recursive: true })
 await mkdir(TEXTURES_DIR, { recursive: true })
 
@@ -380,5 +397,9 @@ await writeFile(
 	generateMoonTexture(),
 )
 
+const iconPng = generatePackIcon()
+await writeFile(path.join(BP_DIR, "pack_icon.png"), iconPng)
+await writeFile(path.join(RP_DIR, "pack_icon.png"), iconPng)
+
 console.log(`Generated ${MODEL_PATH}`)
-console.log(`Generated Earth and Moon textures in ${TEXTURES_DIR}`)
+console.log(`Generated Earth/Moon textures and BP/RP pack_icon.png`)
