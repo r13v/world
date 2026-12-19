@@ -7,14 +7,7 @@
 	},
 	"files": {
 		"ignoreUnknown": true,
-		"includes": [
-			"**",
-			"!!.vscode",
-			"!.agents",
-			"!.claude",
-			"!skills-lock.json",
-			"!pnpm-lock.yaml"
-		]
+		"includes": ["**", "!!.vscode", "!pnpm-lock.yaml"]
 	},
 	"formatter": {
 		"enabled": true,

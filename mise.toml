@@ -1,3 +1,11 @@
+# Local development: pinned toolchains, automatic pnpm deps, and tasks.
+# `mise tasks` lists available tasks; `mise run <task>` runs them.
+
+[settings]
+# Required for `[deps.pnpm]` auto-install and `mise.lock`.
+experimental = true
+lockfile = true
+
 [tools]
 node = "26.15.1"
 pnpm = "12.30.1"
@@ -6,6 +14,31 @@ golangci-lint = "2.16.0"
 
 [env]
 _.path = ["{{config_root}}/node_modules/.bin"]
+
+# Reinstalls node_modules automatically when pnpm-lock.yaml or package.json changes.
+[deps.pnpm]
+auto = true
+
+[tasks.typecheck]
+description = "Run TypeScript type check"
+run = "pnpm run typecheck"
+
+[tasks.check]
+description = "Run Biome across the repository"
+run = "pnpm run check"
+
+[tasks."check:changed"]
+description = "Run Biome on files changed since a base commit (default HEAD), including untracked files"
+usage = 'arg "[base]" default="HEAD"'
+run = '{ git diff --name-only --diff-filter=d "$usage_base"; git ls-files --others --exclude-standard; } | xargs biome check --no-errors-on-unmatched'
+
+[tasks."check:fix"]
+description = "Auto-fix Biome formatting and lint issues"
+run = "pnpm run check:fix"
+
+[tasks.knip]
+description = "Check unused files, exports, and dependencies with Knip"
+run = "pnpm run knip"
 
 [tasks."lint:ts"]
 description = "Run TypeScript typecheck, Biome, and Knip"
@@ -21,5 +54,9 @@ fi
 """
 
 [tasks.lint]
-description = "Run all linters (TS + Go)"
+description = "Run all linters (TypeScript + Go)"
 depends = ["lint:ts", "lint:go"]
+
+[tasks.verify]
+description = "Run full project verification (currently all linters)"
+depends = ["lint"]

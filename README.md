@@ -23,18 +23,19 @@
 - [docs/glossary.md](docs/glossary.md) — единый глоссарий терминов проекта.
 - [AGENTS.md](AGENTS.md) — правила работы в репозитории для LLM-агентов.
 
-## Требования к окружению и проверки
+## Требования к окружению и задачи `mise`
 
-Версии тулчейнов (`node`, `pnpm`, `go`, `golangci-lint`) зафиксированы в [mise.toml](mise.toml).
+Версии тулчейнов (`node`, `pnpm`, `go`, `golangci-lint`), автосинхронизация зависимостей (`[deps.pnpm]`) и задачи проекта зафиксированы в [mise.toml](mise.toml) и `mise.lock`.
 
-- **Minecraft Bedrock Edition `26.x`** — запуск и проверка сборок.
-- **mise** — установка тулчейнов (`mise install`).
-- **pnpm** — зависимости и скрипты TypeScript (`pnpm install`).
+- **Minecraft Bedrock Edition `26.x`** (Windows; локально на macOS тестируется через `~/Games/bedrock-mac/`).
+- **mise** — установка тулчейнов (`mise install`) и запуск задач (`mise tasks`).
 - **Blockbench** — 3D-модели (`.geo.json`) и текстуры.
 
-Основные команды проверки:
+Основные задачи:
 
 ```bash
-mise run lint       # TypeScript (tsc + Biome + Knip) и Go (golangci-lint)
-pnpm run check:fix  # автоисправление форматирования и импортов через Biome
+mise tasks              # список всех задач проекта
+mise run verify         # полная проверка: tsc + Biome + Knip + golangci-lint
+mise run check:changed  # быстрая проверка Biome по изменённым файлам
+mise run check:fix      # автоисправление форматирования и импортов через Biome
 ```
