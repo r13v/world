@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { deflateSync } from "node:zlib"
+import { deflateSync, inflateSync } from "node:zlib"
 
 const ROOT = process.cwd()
 const BP_DIR = path.join(ROOT, "addon", "packs", "BP")
@@ -616,6 +616,7 @@ function generateItemIcons(): {
 	titaniumIngot: Buffer
 	marsCrystal: Buffer
 	sulfurCrystal: Buffer
+	worldMap: Buffer
 } {
 	const p: Record<string, [number, number, number, number]> = {
 		".": [0, 0, 0, 0],
@@ -782,6 +783,28 @@ function generateItemIcons(): {
 		p,
 	)
 
+	const worldMap = renderPixelIcon(
+		[
+			"................",
+			".YYYYYYYYYYYYYY.",
+			".YBBBBBBBBBBBBY.",
+			".YBBEEBBBEEEEBY.",
+			".YBEEBBBEEREEBY.",
+			".YBBEBBBEEYYEBY.",
+			".YBBBEEBBEEBBBY.",
+			".YBBBEEBBEEBBBY.",
+			".YBBBBBBBBBBEEY.",
+			".YBBBBBBBBBBEEY.",
+			".YWWWWWWWWWWWWY.",
+			".YYYYYYYYYYYYYY.",
+			"................",
+			"................",
+			"................",
+			"................",
+		],
+		p,
+	)
+
 	return {
 		rocketPlacer,
 		flightComputer,
@@ -790,7 +813,235 @@ function generateItemIcons(): {
 		titaniumIngot,
 		marsCrystal,
 		sulfurCrystal,
+		worldMap,
 	}
+}
+
+function paeth(a: number, b: number, c: number): number {
+	const p = a + b - c
+	const pa = Math.abs(p - a)
+	const pb = Math.abs(p - b)
+	const pc = Math.abs(p - c)
+	if (pa <= pb && pa <= pc) return a
+	if (pb <= pc) return b
+	return c
+}
+
+function decodeRgbaPng(buf: Buffer): {
+	width: number
+	height: number
+	rgba: Uint8Array
+} {
+	let pos = 8
+	let width = 0
+	let height = 0
+	let colorType = 6
+	const idatParts: Buffer[] = []
+	while (pos + 8 <= buf.length) {
+		const len = buf.readUInt32BE(pos)
+		const type = buf.subarray(pos + 4, pos + 8).toString("ascii")
+		const data = buf.subarray(pos + 8, pos + 8 + len)
+		if (type === "IHDR") {
+			width = data.readUInt32BE(0)
+			height = data.readUInt32BE(4)
+			colorType = data[9] ?? 6
+		} else if (type === "IDAT") {
+			idatParts.push(data)
+		} else if (type === "IEND") {
+			break
+		}
+		pos += 12 + len
+	}
+	const raw = inflateSync(Buffer.concat(idatParts))
+	const bpp = colorType === 2 ? 3 : 4
+	const stride = width * bpp
+	const recon = new Uint8Array(height * stride)
+	for (let y = 0; y < height; y += 1) {
+		const filter = raw[y * (stride + 1)] ?? 0
+		const rowStart = y * (stride + 1) + 1
+		const dstStart = y * stride
+		for (let i = 0; i < stride; i += 1) {
+			const x = raw[rowStart + i] ?? 0
+			const a = i >= bpp ? (recon[dstStart + i - bpp] ?? 0) : 0
+			const b = y > 0 ? (recon[dstStart - stride + i] ?? 0) : 0
+			const c =
+				y > 0 && i >= bpp ? (recon[dstStart - stride + i - bpp] ?? 0) : 0
+			let val = x
+			if (filter === 1) val = (x + a) & 0xff
+			else if (filter === 2) val = (x + b) & 0xff
+			else if (filter === 3) val = (x + ((a + b) >> 1)) & 0xff
+			else if (filter === 4) val = (x + paeth(a, b, c)) & 0xff
+			recon[dstStart + i] = val
+		}
+	}
+	if (bpp === 4) {
+		return { width, height, rgba: recon }
+	}
+	const rgba = new Uint8Array(width * height * 4)
+	for (let i = 0; i < width * height; i += 1) {
+		rgba[i * 4] = recon[i * 3] ?? 0
+		rgba[i * 4 + 1] = recon[i * 3 + 1] ?? 0
+		rgba[i * 4 + 2] = recon[i * 3 + 2] ?? 0
+		rgba[i * 4 + 3] = 255
+	}
+	return { width, height, rgba }
+}
+
+function generateWorldMapGeo(): object {
+	const frontFace: FaceUv = { uv: [0, 0], uv_size: [256, 128] }
+	const edgeFace: FaceUv = { uv: [0, 0], uv_size: [4, 4] }
+	return {
+		format_version: "1.12.0",
+		"minecraft:geometry": [
+			{
+				description: {
+					identifier: "geometry.world_map",
+					texture_width: 256,
+					texture_height: 128,
+					visible_bounds_width: 3,
+					visible_bounds_height: 3,
+					visible_bounds_offset: [0, 0.5, 0],
+				},
+				bones: [
+					{
+						name: "map_root",
+						binding: "q.item_slot_to_bone_name(c.item_slot)",
+						pivot: [0, 0, 0],
+						cubes: [
+							{
+								origin: [-11, -5.5, -0.3],
+								size: [22, 11, 0.6],
+								uv: {
+									north: frontFace,
+									south: frontFace,
+									east: edgeFace,
+									west: edgeFace,
+									up: edgeFace,
+									down: edgeFace,
+								},
+							},
+							{
+								origin: [-11.5, 5.5, -0.6],
+								size: [23, 1.0, 1.2],
+								uv: {
+									north: edgeFace,
+									south: edgeFace,
+									east: edgeFace,
+									west: edgeFace,
+									up: edgeFace,
+									down: edgeFace,
+								},
+							},
+							{
+								origin: [-11.5, -6.5, -0.6],
+								size: [23, 1.0, 1.2],
+								uv: {
+									north: edgeFace,
+									south: edgeFace,
+									east: edgeFace,
+									west: edgeFace,
+									up: edgeFace,
+									down: edgeFace,
+								},
+							},
+						],
+					},
+				],
+			},
+		],
+	}
+}
+
+async function generateWorldMapTexture(): Promise<Buffer> {
+	const earthPng = await readFile(path.join(TEXTURES_DIR, "planet_earth.png"))
+	const src = decodeRgbaPng(earthPng)
+	const width = TEX_WIDTH
+	const height = TEX_HEIGHT
+	const out = new Uint8Array(width * height * 4)
+
+	for (let y = 0; y < height; y += 1) {
+		const sy = Math.min(src.height - 1, Math.floor((y * src.height) / height))
+		for (let x = 0; x < width; x += 1) {
+			const sx = Math.min(src.width - 1, Math.floor((x * src.width) / width))
+			const sIdx = (sy * src.width + sx) * 4
+			const dIdx = (y * width + x) * 4
+			out[dIdx] = src.rgba[sIdx] ?? 0
+			out[dIdx + 1] = src.rgba[sIdx + 1] ?? 0
+			out[dIdx + 2] = src.rgba[sIdx + 2] ?? 0
+			out[dIdx + 3] = 255
+		}
+	}
+
+	const setPx = (x: number, y: number, r: number, g: number, b: number) => {
+		if (x < 0 || x >= width || y < 0 || y >= height) return
+		const idx = (y * width + x) * 4
+		out[idx] = r
+		out[idx + 1] = g
+		out[idx + 2] = b
+		out[idx + 3] = 255
+	}
+
+	const blendPx = (
+		x: number,
+		y: number,
+		r: number,
+		g: number,
+		b: number,
+		alpha: number,
+	) => {
+		if (x < 0 || x >= width || y < 0 || y >= height) return
+		const idx = (y * width + x) * 4
+		out[idx] = Math.round((out[idx] ?? 0) * (1 - alpha) + r * alpha)
+		out[idx + 1] = Math.round((out[idx + 1] ?? 0) * (1 - alpha) + g * alpha)
+		out[idx + 2] = Math.round((out[idx + 2] ?? 0) * (1 - alpha) + b * alpha)
+		out[idx + 3] = 255
+	}
+
+	// Subtle 30-degree latitude/longitude grid lines + equator highlight
+	for (let lon = -150; lon <= 150; lon += 30) {
+		const gx = Math.round(((lon + 180) / 360) * width)
+		for (let y = 0; y < height; y += 1) {
+			blendPx(gx, y, 255, 240, 190, lon === 0 ? 0.35 : 0.18)
+		}
+	}
+	for (let lat = -60; lat <= 60; lat += 30) {
+		const gy = Math.round(((90 - lat) / 180) * height)
+		for (let x = 0; x < width; x += 1) {
+			blendPx(x, gy, 255, 240, 190, lat === 0 ? 0.35 : 0.18)
+		}
+	}
+
+	// Plot featured Earth cities/landmarks as bright crimson-gold pins
+	const rawLandmarks = JSON.parse(
+		await readFile(path.join(ROOT, "config", "landmarks.json"), "utf8"),
+	) as { landmarks: { planetId: string; lat: number; lon: number }[] }
+	for (const lm of rawLandmarks.landmarks) {
+		if (lm.planetId !== "earth") continue
+		const cx = Math.round(((lm.lon + 180) / 360) * (width - 1))
+		const cy = Math.round(((90 - lm.lat) / 180) * (height - 1))
+		setPx(cx, cy, 255, 236, 72)
+		setPx(cx + 1, cy, 224, 36, 36)
+		setPx(cx - 1, cy, 224, 36, 36)
+		setPx(cx, cy + 1, 224, 36, 36)
+		setPx(cx, cy - 1, 224, 36, 36)
+	}
+
+	// Parchment & gold scroll border
+	const border = 3
+	for (let y = 0; y < height; y += 1) {
+		for (let x = 0; x < width; x += 1) {
+			const edge = Math.min(x, y, width - 1 - x, height - 1 - y)
+			if (edge < border) {
+				if (edge === 0 || edge === border - 1) {
+					setPx(x, y, 128, 86, 42)
+				} else {
+					setPx(x, y, 218, 184, 118)
+				}
+			}
+		}
+	}
+
+	return encodeRgbaPng(width, height, out)
 }
 
 function generateVenusTexture(): Buffer {
@@ -1021,6 +1272,10 @@ await writeFile(
 	path.join(MODELS_DIR, "venus_wisp.geo.json"),
 	`${JSON.stringify(mobs.venusWispGeo)}\n`,
 )
+await writeFile(
+	path.join(MODELS_DIR, "world_map.geo.json"),
+	`${JSON.stringify(generateWorldMapGeo())}\n`,
+)
 
 await writeFile(
 	path.join(TEXTURES_DIR, "planet_moon.png"),
@@ -1048,6 +1303,10 @@ await writeFile(
 	mobs.marsStalkerTex,
 )
 await writeFile(path.join(TEXTURES_DIR, "venus_wisp.png"), mobs.venusWispTex)
+await writeFile(
+	path.join(TEXTURES_DIR, "world_map.png"),
+	await generateWorldMapTexture(),
+)
 
 await writeFile(
 	path.join(BLOCK_TEXTURES_DIR, "lunar_titanium_ore.png"),
@@ -1091,6 +1350,7 @@ await writeFile(
 	path.join(ITEM_TEXTURES_DIR, "sulfur_crystal.png"),
 	icons.sulfurCrystal,
 )
+await writeFile(path.join(ITEM_TEXTURES_DIR, "world_map.png"), icons.worldMap)
 
 const iconPng = generatePackIcon()
 await writeFile(path.join(BP_DIR, "pack_icon.png"), iconPng)
@@ -1120,6 +1380,7 @@ async function generateLangFiles(): Promise<void> {
 		"item.world:flight_computer.name=Flight Computer",
 		"item.world:space_helmet.name=Space Suit Helmet",
 		"item.world:space_remote.name=Space Navigation Remote",
+		"item.world:world_map.name=World Map of Earth",
 		"item.world:titanium_ingot.name=Lunar Titanium Ingot",
 		"item.world:mars_crystal.name=Martian Crimson Crystal",
 		"item.world:sulfur_crystal.name=Venusian Sulfur Crystal",
@@ -1180,6 +1441,19 @@ async function generateLangFiles(): Promise<void> {
 		"world.msg.busy=Close chat or current menu first to open Space Navigation Remote.",
 		"world.msg.friend_tp=Teleported to %1!",
 		"world.sign.footer=--- Earth ---",
+		"world.map.title=World Map of Earth",
+		"world.map.body=Your GPS: %1 | Nearest cities (tap to fly):",
+		"world.map.not_earth=You are currently on %1. Tap below to view Earth cities:",
+		"world.map.all_regions=Open All World Regions",
+		"world.map.hud=MAP %1 | Near: %2 (%3)",
+		"world.dir.N=N",
+		"world.dir.NE=NE",
+		"world.dir.E=E",
+		"world.dir.SE=SE",
+		"world.dir.S=S",
+		"world.dir.SW=SW",
+		"world.dir.W=W",
+		"world.dir.NW=NW",
 	]
 
 	const ruLines = [
@@ -1197,6 +1471,7 @@ async function generateLangFiles(): Promise<void> {
 		"item.world:flight_computer.name=Бортовой компьютер",
 		"item.world:space_helmet.name=Космический шлем",
 		"item.world:space_remote.name=Пульт навигации",
+		"item.world:world_map.name=Карта мира Земли",
 		"item.world:titanium_ingot.name=Лунный титановый слиток",
 		"item.world:mars_crystal.name=Марсианский кристалл",
 		"item.world:sulfur_crystal.name=Венерианский кристалл серы",
@@ -1257,6 +1532,19 @@ async function generateLangFiles(): Promise<void> {
 		"world.msg.busy=Сначала закрой чат или текущее меню, чтобы открыть Пульт.",
 		"world.msg.friend_tp=Телепорт к игроку %1!",
 		"world.sign.footer=--- Земля ---",
+		"world.map.title=Карта мира Земли",
+		"world.map.body=Координаты: %1 | Ближайшие города (нажми для перелёта):",
+		"world.map.not_earth=Ты сейчас на планете: %1. Нажми ниже, чтобы выбрать город на Земле:",
+		"world.map.all_regions=Открыть все регионы Земли",
+		"world.map.hud=КАРТА %1 | Рядом: %2 (%3)",
+		"world.dir.N=С",
+		"world.dir.NE=СВ",
+		"world.dir.E=В",
+		"world.dir.SE=ЮВ",
+		"world.dir.S=Ю",
+		"world.dir.SW=ЮЗ",
+		"world.dir.W=З",
+		"world.dir.NW=СЗ",
 	]
 
 	for (const p of allPlaces) {

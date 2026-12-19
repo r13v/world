@@ -1,0 +1,19 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "world:craft_world_map"
+		},
+		"tags": ["crafting_table"],
+		"pattern": ["PPP", "PCP", "PPP"],
+		"key": {
+			"P": { "item": "minecraft:paper" },
+			"C": { "item": "minecraft:compass" }
+		},
+		"result": {
+			"item": "world:world_map",
+			"count": 1
+		},
+		"unlock": [{ "item": "minecraft:paper" }]
+	}
+}

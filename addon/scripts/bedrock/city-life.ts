@@ -16,6 +16,51 @@ interface EarthCityPoint {
 	hasCity: boolean
 }
 
+export interface NearestCity {
+	id: string
+	distance: number
+	dirCode: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW"
+}
+
+const COMPASS_DIRS: readonly NearestCity["dirCode"][] = [
+	"E",
+	"SE",
+	"S",
+	"SW",
+	"W",
+	"NW",
+	"N",
+	"NE",
+]
+
+export function findNearestCities(
+	x: number,
+	z: number,
+	cities: readonly EarthCityPoint[],
+	limit = 5,
+): NearestCity[] {
+	const ranked = cities.map((c) => {
+		const dx = c.x - x
+		const dz = c.z - z
+		const distance = Math.round(Math.hypot(dx, dz))
+		const angle = Math.atan2(dz, dx)
+		const octant = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8
+		return {
+			id: c.id,
+			distance,
+			dirCode: COMPASS_DIRS[octant] ?? "N",
+		}
+	})
+	ranked.sort((a, b) => a.distance - b.distance)
+	return ranked.slice(0, limit)
+}
+
+export function formatGeoCompact(lat: number, lon: number): string {
+	const latHemi = lat >= 0 ? "N" : "S"
+	const lonHemi = lon >= 0 ? "E" : "W"
+	return `${Math.abs(lat).toFixed(1)}°${latHemi} ${Math.abs(lon).toFixed(1)}°${lonHemi}`
+}
+
 const CITY_POPULATED_PREFIX = "world:city_pop:"
 const PLAYER_VISITED_CITIES_PROP = "world:visited_cities"
 const PLAYER_VISITED_PLANETS_PROP = "world:visited_planets"

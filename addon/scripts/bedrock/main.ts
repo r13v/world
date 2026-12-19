@@ -51,6 +51,8 @@ import type {
 
 import {
 	buildEarthCityIndex,
+	findNearestCities,
+	formatGeoCompact,
 	getExplorerCounts,
 	tickCityLifeAndDiscoveries,
 } from "./city-life.ts"
@@ -58,6 +60,7 @@ import { tickPlanetaryMobSpawner } from "./mob-spawner.ts"
 import {
 	openRocketDestinationMenu,
 	openSpaceRemoteMenu,
+	openWorldMapMenu,
 	type SpaceRemoteDeps,
 } from "./remote-ui.ts"
 
@@ -65,6 +68,7 @@ const TICK_INTERVAL = 2 // 10 Hz (0.1s per tick)
 const TICK_DT_SECONDS = TICK_INTERVAL / 20
 const MOB_SPAWN_INTERVAL = 80 // 4s per check
 const CITY_LIFE_INTERVAL = 30 // 1.5s per check
+const MAP_HUD_INTERVAL = 10 // 0.5s GPS refresh when holding map
 const ROCKET_ASCENT_BLOCKS = 34
 const ROCKET_CREW_RADIUS = 8
 const PAD_RADIUS = 2
@@ -75,7 +79,9 @@ const ROCKET_PLACER_ITEM_ID = "world:rocket_placer"
 const FLIGHT_COMPUTER_ITEM_ID = "world:flight_computer"
 const SPACE_HELMET_ITEM_ID = "world:space_helmet"
 const SPACE_REMOTE_ITEM_ID = "world:space_remote"
+const WORLD_MAP_ITEM_ID = "world:world_map"
 const REMOTE_GRANTED_PROP = "world:remote_granted"
+const MAP_GRANTED_PROP = "world:map_granted"
 const ORBIT_NUDGE_DISTANCE = 8
 
 const registry = new PlanetRegistry(rawPlanetsConfig as PlanetsConfig)
@@ -715,6 +721,7 @@ function grantSpaceKitToPlayer(player: Player): void {
 	container.addItem(new ItemStack(FLIGHT_COMPUTER_ITEM_ID, 1))
 	container.addItem(new ItemStack(SPACE_HELMET_ITEM_ID, 1))
 	container.addItem(new ItemStack(SPACE_REMOTE_ITEM_ID, 1))
+	container.addItem(new ItemStack(WORLD_MAP_ITEM_ID, 1))
 	player.sendMessage({ translate: "world.msg.kit_granted" })
 }
 
@@ -780,6 +787,15 @@ const remoteDeps: SpaceRemoteDeps = {
 			with: [target.name],
 		})
 	},
+	getNearestEarthCities: (player) =>
+		findNearestCities(player.location.x, player.location.z, earthCityIndex, 5),
+	getGeoLabel: (player) => {
+		const entityId = ensurePlayerEntity(player)
+		const body = ecs.get(entityId, BodyState)
+		return body
+			? formatGeoCompact(body.lastGeo.lat, body.lastGeo.lon)
+			: "0°N 0°E"
+	},
 	getStatus: (player) => {
 		const entityId = ensurePlayerEntity(player)
 		const body = ecs.get(entityId, BodyState)
@@ -819,6 +835,26 @@ function triggerSpaceRemote(player: Player): void {
 			)
 		}
 	})
+}
+
+function triggerWorldMap(player: Player): void {
+	openWorldMapMenu(player, remoteDeps).catch((err: unknown) => {
+		if (player.isValid) {
+			player.sendMessage(`[world] ERROR opening World Map: ${formatError(err)}`)
+		}
+	})
+}
+
+function isHoldingWorldMap(player: Player): boolean {
+	const equippable = player.getComponent(EntityEquippableComponent.componentId)
+	if (!(equippable instanceof EntityEquippableComponent)) {
+		return false
+	}
+	return (
+		equippable.getEquipment(EquipmentSlot.Mainhand)?.typeId ===
+			WORLD_MAP_ITEM_ID ||
+		equippable.getEquipment(EquipmentSlot.Offhand)?.typeId === WORLD_MAP_ITEM_ID
+	)
 }
 
 function handleKit(origin: CustomCommandOrigin): CustomCommandResult {
@@ -1023,6 +1059,11 @@ world.afterEvents.itemUse.subscribe((event) => {
 
 	if (itemId === SPACE_REMOTE_ITEM_ID) {
 		triggerSpaceRemote(player)
+		return
+	}
+
+	if (itemId === WORLD_MAP_ITEM_ID) {
+		triggerWorldMap(player)
 	}
 })
 
@@ -1031,7 +1072,7 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 		return
 	}
 	const player = event.player
-	if (!player.isValid || player.getDynamicProperty(REMOTE_GRANTED_PROP)) {
+	if (!player.isValid) {
 		return
 	}
 	const inv = player.getComponent("minecraft:inventory")
@@ -1039,18 +1080,30 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 	if (!container) {
 		return
 	}
-	let alreadyHasRemote = false
-	for (let i = 0; i < container.size; i += 1) {
-		if (container.getItem(i)?.typeId === SPACE_REMOTE_ITEM_ID) {
-			alreadyHasRemote = true
-			break
+
+	const hasItem = (typeId: string): boolean => {
+		for (let i = 0; i < container.size; i += 1) {
+			if (container.getItem(i)?.typeId === typeId) {
+				return true
+			}
 		}
+		return false
 	}
-	if (!alreadyHasRemote) {
-		container.addItem(new ItemStack(SPACE_REMOTE_ITEM_ID, 1))
-		player.sendMessage({ translate: "world.msg.welcome" })
+
+	if (!player.getDynamicProperty(REMOTE_GRANTED_PROP)) {
+		if (!hasItem(SPACE_REMOTE_ITEM_ID)) {
+			container.addItem(new ItemStack(SPACE_REMOTE_ITEM_ID, 1))
+			player.sendMessage({ translate: "world.msg.welcome" })
+		}
+		player.setDynamicProperty(REMOTE_GRANTED_PROP, true)
 	}
-	player.setDynamicProperty(REMOTE_GRANTED_PROP, true)
+
+	if (!player.getDynamicProperty(MAP_GRANTED_PROP)) {
+		if (!hasItem(WORLD_MAP_ITEM_ID)) {
+			container.addItem(new ItemStack(WORLD_MAP_ITEM_ID, 1))
+		}
+		player.setDynamicProperty(MAP_GRANTED_PROP, true)
+	}
 })
 
 // Multiblock launchpad: Iron Block center + 4 Redstone Blocks (N/S/E/W) -> interact to assemble rocket!
@@ -1152,6 +1205,46 @@ system.runInterval(() => {
 system.runInterval(() => {
 	tickCityLifeAndDiscoveries(registry, earthCityIndex)
 }, CITY_LIFE_INTERVAL)
+
+system.runInterval(() => {
+	for (const player of world.getAllPlayers()) {
+		if (
+			!player.isValid ||
+			player.dimension.id !== "minecraft:overworld" ||
+			!isHoldingWorldMap(player)
+		) {
+			continue
+		}
+		const entityId = ensurePlayerEntity(player)
+		const body = ecs.get(entityId, BodyState)
+		const geoText = body
+			? formatGeoCompact(body.lastGeo.lat, body.lastGeo.lon)
+			: "0°N 0°E"
+		const nearest = findNearestCities(
+			player.location.x,
+			player.location.z,
+			earthCityIndex,
+			1,
+		)[0]
+		if (nearest) {
+			player.onScreenDisplay.setActionBar({
+				translate: "world.map.hud",
+				with: {
+					rawtext: [
+						{ text: geoText },
+						{ translate: `world.place.${nearest.id}` },
+						{
+							rawtext: [
+								{ text: `${nearest.distance}m ` },
+								{ translate: `world.dir.${nearest.dirCode}` },
+							],
+						},
+					],
+				},
+			})
+		}
+	}
+}, MAP_HUD_INTERVAL)
 
 system.beforeEvents.startup.subscribe((event) => {
 	const registryCmd = event.customCommandRegistry
