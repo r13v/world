@@ -18,6 +18,7 @@ import {
 	type Vector3,
 	world,
 } from "@minecraft/server"
+import rawCitiesConfig from "../../../config/cities.json" with { type: "json" }
 import rawLandmarksConfig from "../../../config/landmarks.json" with {
 	type: "json",
 }
@@ -48,12 +49,24 @@ import type {
 	PlanetsConfig,
 } from "../core/types.ts"
 
+import {
+	buildEarthCityIndex,
+	getExplorerCounts,
+	tickCityLifeAndDiscoveries,
+} from "./city-life.ts"
 import { tickPlanetaryMobSpawner } from "./mob-spawner.ts"
-import { openSpaceRemoteMenu, type SpaceRemoteDeps } from "./remote-ui.ts"
+import {
+	openRocketDestinationMenu,
+	openSpaceRemoteMenu,
+	type SpaceRemoteDeps,
+} from "./remote-ui.ts"
 
 const TICK_INTERVAL = 2 // 10 Hz (0.1s per tick)
 const TICK_DT_SECONDS = TICK_INTERVAL / 20
 const MOB_SPAWN_INTERVAL = 80 // 4s per check
+const CITY_LIFE_INTERVAL = 30 // 1.5s per check
+const ROCKET_ASCENT_BLOCKS = 34
+const ROCKET_CREW_RADIUS = 8
 const PAD_RADIUS = 2
 const MAX_CHUNK_WAIT_TICKS = 40
 
@@ -66,9 +79,15 @@ const REMOTE_GRANTED_PROP = "world:remote_granted"
 const ORBIT_NUDGE_DISTANCE = 8
 
 const registry = new PlanetRegistry(rawPlanetsConfig as PlanetsConfig)
+const featuredLandmarks = (rawLandmarksConfig as LandmarksConfig).landmarks
+const allPlaces: LandmarkDefinition[] = [
+	...featuredLandmarks,
+	...(rawCitiesConfig as LandmarksConfig).landmarks,
+]
 const landmarksById = new Map<string, LandmarkDefinition>(
-	(rawLandmarksConfig as LandmarksConfig).landmarks.map((lm) => [lm.id, lm]),
+	allPlaces.map((lm) => [lm.id, lm]),
 )
+const earthCityIndex = buildEarthCityIndex(registry, allPlaces)
 const effects: EngineEffect[] = []
 const ecs = new EcsWorld()
 ecs.addSystem(createFlightSystem(registry, effects))
@@ -78,6 +97,8 @@ ecs.addSystem(createPhysicsSystem(registry, effects))
 const playerToEntity = new Map<string, EntityId>()
 const entityToPlayerId = new Map<EntityId, string>()
 const orbitalCameraActive = new Set<string>()
+const rocketCrewByPilot = new Map<string, string[]>()
+const countdownActivePilots = new Set<string>()
 let warnedParticleFailure = false
 
 function formatError(err: unknown): string {
@@ -133,6 +154,8 @@ function ensurePlayerEntity(player: Player): EntityId {
 		ridingRocket: false,
 		launching: false,
 		thrustSpeed: 0,
+		targetPlanetId: null,
+		launchCeilingY: 0,
 	})
 	ecs.set(entityId, Telemetry, {
 		hudCooldownSeconds: 0,
@@ -334,9 +357,7 @@ function executeEffect(effect: EngineEffect): void {
 			return
 		}
 		case "oxygen-alert":
-			player.sendMessage(
-				"[world] WARNING: No oxygen — equip Space Suit Helmet!",
-			)
+			player.sendMessage({ translate: "world.msg.no_oxygen" })
 			return
 		case "suffocation-damage":
 			player.applyDamage(effect.amount, {
@@ -405,7 +426,31 @@ function executeEffect(effect: EngineEffect): void {
 				? effect.pos
 				: clampToPlanetChunks(effect.dimensionId, effect.pos)
 			player.teleport(targetPos, { dimension })
-			player.sendMessage(`[world] ${effect.reason}`)
+
+			const crewIds = rocketCrewByPilot.get(player.id)
+			if (crewIds) {
+				rocketCrewByPilot.delete(player.id)
+				for (const mateId of crewIds) {
+					const mate = world
+						.getAllPlayers()
+						.find((p) => p.isValid && p.id === mateId)
+					if (mate) {
+						const mateEntityId = ensurePlayerEntity(mate)
+						if (isOrbit) {
+							ecs.set(mateEntityId, FlightIntent, { forceOrbit: true })
+						} else {
+							const destPlanet = registry.getByDimension(effect.dimensionId)
+							if (destPlanet) {
+								ecs.set(
+									mateEntityId,
+									FlightIntent,
+									defaultLandingIntent(destPlanet.id),
+								)
+							}
+						}
+					}
+				}
+			}
 
 			if (isOrbit) {
 				landOnSurfaceOrPad(
@@ -430,26 +475,103 @@ function executeEffect(effect: EngineEffect): void {
 	}
 }
 
-function startRocketLaunch(player: Player): boolean {
+function startRocketLaunchTo(player: Player, targetPlanetId: string): boolean {
 	const entityId = ensurePlayerEntity(player)
 	const rocket = getRiddenRocket(player)
 	if (!rocket) {
-		player.sendMessage(
-			"[world] Board a world:rocket first (use Deployable Rocket or /world:kit).",
-		)
+		player.sendMessage({ translate: "world.msg.board_first" })
 		return false
 	}
 	const vehicle = ecs.get(entityId, Vehicle)
-	if (vehicle?.launching) {
+	if (vehicle?.launching || countdownActivePilots.has(player.id)) {
 		return true
 	}
-	if (vehicle) {
-		vehicle.ridingRocket = true
-		vehicle.launching = true
+
+	// Gather nearby friends within ROCKET_CREW_RADIUS so everyone launches together.
+	const origin = player.location
+	const crewIds: string[] = []
+	for (const other of world.getAllPlayers()) {
+		if (
+			!other.isValid ||
+			other.id === player.id ||
+			other.dimension.id !== player.dimension.id
+		) {
+			continue
+		}
+		const ol = other.location
+		const dist = Math.hypot(ol.x - origin.x, ol.y - origin.y, ol.z - origin.z)
+		if (dist <= ROCKET_CREW_RADIUS) {
+			crewIds.push(other.id)
+		}
 	}
-	player.playSound("firework.launch")
-	player.sendMessage("[world] Ignition! Ascending to orbit...")
+
+	const destKey = `world.planet.${targetPlanetId}`
+	countdownActivePilots.add(player.id)
+
+	const notifyCrew = (msg: {
+		translate: string
+		with?: { rawtext: { translate?: string; text?: string }[] }
+	}): void => {
+		if (player.isValid) {
+			player.sendMessage(msg)
+		}
+		for (const id of crewIds) {
+			const mate = world.getAllPlayers().find((p) => p.isValid && p.id === id)
+			mate?.sendMessage(msg)
+		}
+	}
+
+	const steps = [3, 2, 1]
+	steps.forEach((sec, idx) => {
+		system.runTimeout(() => {
+			if (!player.isValid || !getRiddenRocket(player)) {
+				countdownActivePilots.delete(player.id)
+				return
+			}
+			player.playSound("note.pling")
+			notifyCrew({
+				translate: "world.msg.countdown",
+				with: { rawtext: [{ translate: destKey }, { text: String(sec) }] },
+			})
+		}, idx * 15)
+	})
+
+	system.runTimeout(() => {
+		countdownActivePilots.delete(player.id)
+		if (!player.isValid || !getRiddenRocket(player)) {
+			return
+		}
+		const v = ecs.get(entityId, Vehicle)
+		if (v) {
+			v.ridingRocket = true
+			v.launching = true
+			v.targetPlanetId = targetPlanetId
+			v.launchCeilingY = player.location.y + ROCKET_ASCENT_BLOCKS
+		}
+		if (crewIds.length > 0) {
+			rocketCrewByPilot.set(player.id, crewIds)
+		}
+		player.playSound("firework.launch")
+		notifyCrew({
+			translate: "world.msg.liftoff",
+			with: { rawtext: [{ translate: destKey }] },
+		})
+	}, 45)
 	return true
+}
+
+function triggerRocketDestinationMenu(player: Player): void {
+	if (!getRiddenRocket(player)) {
+		player.sendMessage({ translate: "world.msg.board_first" })
+		return
+	}
+	openRocketDestinationMenu(player, remoteDeps).catch((err: unknown) => {
+		if (player.isValid) {
+			player.sendMessage(
+				`[world] ERROR opening Rocket menu: ${formatError(err)}`,
+			)
+		}
+	})
 }
 
 function handleFlightComputerUse(player: Player): void {
@@ -462,9 +584,6 @@ function handleFlightComputerUse(player: Player): void {
 				targetPlanetId: tel.targetedPlanetId,
 				landingGeo: tel.targetedGeo,
 			})
-			player.sendMessage(
-				`[world] Landing trajectory locked: ${tel.targetedPlanetId} (${tel.targetedGeo.lat.toFixed(1)}, ${tel.targetedGeo.lon.toFixed(1)})`,
-			)
 			return
 		}
 
@@ -482,7 +601,7 @@ function handleFlightComputerUse(player: Player): void {
 		return
 	}
 
-	startRocketLaunch(player)
+	triggerRocketDestinationMenu(player)
 }
 
 function queueIntent(
@@ -579,9 +698,7 @@ function deployRocketForPlayer(player: Player): void {
 	}
 	try {
 		player.dimension.spawnEntity(ROCKET_ENTITY_ID, spawnPos)
-		player.sendMessage(
-			"[world] Rocket deployed! Interact to board, then use Flight Computer or /world:launch.",
-		)
+		player.sendMessage({ translate: "world.msg.rocket_deployed" })
 	} catch (err) {
 		player.sendMessage(`[world] ERROR deploying rocket: ${formatError(err)}`)
 	}
@@ -598,9 +715,7 @@ function grantSpaceKitToPlayer(player: Player): void {
 	container.addItem(new ItemStack(FLIGHT_COMPUTER_ITEM_ID, 1))
 	container.addItem(new ItemStack(SPACE_HELMET_ITEM_ID, 1))
 	container.addItem(new ItemStack(SPACE_REMOTE_ITEM_ID, 1))
-	player.sendMessage(
-		"[world] Granted Space Kit: Rocket, Flight Computer, Space Helmet, Navigation Remote.",
-	)
+	player.sendMessage({ translate: "world.msg.kit_granted" })
 }
 
 function defaultLandingIntent(
@@ -619,7 +734,7 @@ function defaultLandingIntent(
 
 const remoteDeps: SpaceRemoteDeps = {
 	planets: registry.all(),
-	landmarks: Array.from(landmarksById.values()),
+	landmarks: featuredLandmarks,
 	goOrbit: (player) => {
 		const entityId = ensurePlayerEntity(player)
 		ecs.set(entityId, FlightIntent, { forceOrbit: true })
@@ -639,13 +754,32 @@ const remoteDeps: SpaceRemoteDeps = {
 			targetPlanetId: lm.planetId,
 			landingGeo: { lat: lm.lat, lon: lm.lon },
 		})
-		player.sendMessage(`[world] Travelling to ${lm.name}...`)
 	},
 	deployRocket: deployRocketForPlayer,
-	launchRocket: (player) => {
-		startRocketLaunch(player)
+	launchRocketTo: (player, targetPlanetId) => {
+		startRocketLaunchTo(player, targetPlanetId)
 	},
 	grantSpaceKit: grantSpaceKitToPlayer,
+	toggleGameMode: (player) => {
+		const next =
+			player.getGameMode() === GameMode.Creative
+				? GameMode.Survival
+				: GameMode.Creative
+		player.setGameMode(next)
+		player.sendMessage({
+			translate:
+				next === GameMode.Creative
+					? "world.msg.mode_creative"
+					: "world.msg.mode_survival",
+		})
+	},
+	teleportToFriend: (player, target) => {
+		player.teleport(target.location, { dimension: target.dimension })
+		player.sendMessage({
+			translate: "world.msg.friend_tp",
+			with: [target.name],
+		})
+	},
 	getStatus: (player) => {
 		const entityId = ensurePlayerEntity(player)
 		const body = ecs.get(entityId, BodyState)
@@ -653,15 +787,15 @@ const remoteDeps: SpaceRemoteDeps = {
 		const vehicle = ecs.get(entityId, Vehicle)
 		const planet = registry.getByDimension(player.dimension.id)
 		const loc = player.location
-		let planetLabel = player.dimension.id
+		const counts = getExplorerCounts(player)
+		let planetId = "earth"
 		if (planet) {
-			planetLabel = planet.id.toUpperCase()
+			planetId = planet.id
 		} else if (registry.isOrbitDimension(player.dimension.id)) {
-			planetLabel = "ORBIT"
+			planetId = "orbit"
 		}
 		return {
-			locationLabel: `${player.dimension.id} (${Math.round(loc.x)}, ${Math.round(loc.y)}, ${Math.round(loc.z)})`,
-			planetLabel,
+			planetId,
 			gravityLabel: planet ? `${planet.gravity}g` : "0g",
 			geoLabel: body
 				? `${body.lastGeo.lat.toFixed(1)}, ${body.lastGeo.lon.toFixed(1)}`
@@ -670,6 +804,9 @@ const remoteDeps: SpaceRemoteDeps = {
 			oxygenPercent: Math.round(atmo?.oxygen ?? 100),
 			hasSuit: Boolean(atmo?.hasSuit),
 			ridingRocket: Boolean(vehicle?.ridingRocket),
+			discoveredCities: counts.cities,
+			discoveredPlanets: counts.planets,
+			totalPlanets: registry.all().length,
 		}
 	},
 }
@@ -716,7 +853,7 @@ function handleLaunch(origin: CustomCommandOrigin): CustomCommandResult {
 
 	system.run(() => {
 		if (player.isValid) {
-			startRocketLaunch(player)
+			triggerRocketDestinationMenu(player)
 		}
 	})
 
@@ -911,11 +1048,48 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 	}
 	if (!alreadyHasRemote) {
 		container.addItem(new ItemStack(SPACE_REMOTE_ITEM_ID, 1))
-		player.sendMessage(
-			"[world] Welcome! Use your Space Navigation Remote to travel between Earth, Moon, Mars, Venus, Jupiter & Orbit.",
-		)
+		player.sendMessage({ translate: "world.msg.welcome" })
 	}
 	player.setDynamicProperty(REMOTE_GRANTED_PROP, true)
+})
+
+// Multiblock launchpad: Iron Block center + 4 Redstone Blocks (N/S/E/W) -> interact to assemble rocket!
+world.afterEvents.playerInteractWithBlock.subscribe((event) => {
+	const block = event.block
+	if (block.typeId !== "minecraft:iron_block") {
+		return
+	}
+	const player = event.player
+	if (!player.isValid || registry.isOrbitDimension(player.dimension.id)) {
+		return
+	}
+	const loc = block.location
+	const dim = block.dimension
+	const arms = [
+		dim.getBlock({ x: loc.x + 1, y: loc.y, z: loc.z }),
+		dim.getBlock({ x: loc.x - 1, y: loc.y, z: loc.z }),
+		dim.getBlock({ x: loc.x, y: loc.y, z: loc.z + 1 }),
+		dim.getBlock({ x: loc.x, y: loc.y, z: loc.z - 1 }),
+	]
+	if (!arms.every((b) => b?.typeId === "minecraft:redstone_block")) {
+		return
+	}
+	const spawnPos: Vector3 = { x: loc.x + 0.5, y: loc.y + 1, z: loc.z + 0.5 }
+	const existing = dim.getEntities({
+		type: ROCKET_ENTITY_ID,
+		location: spawnPos,
+		maxDistance: 3,
+	})
+	if (existing.length > 0) {
+		return
+	}
+	try {
+		dim.spawnEntity(ROCKET_ENTITY_ID, spawnPos)
+		player.playSound("random.levelup")
+		player.sendMessage({ translate: "world.msg.launchpad_built" })
+	} catch (err) {
+		player.sendMessage(`[world] ERROR assembling rocket: ${formatError(err)}`)
+	}
 })
 
 world.afterEvents.playerLeave.subscribe((event) => {
@@ -926,6 +1100,8 @@ world.afterEvents.playerLeave.subscribe((event) => {
 		entityToPlayerId.delete(entityId)
 	}
 	orbitalCameraActive.delete(event.playerId)
+	rocketCrewByPilot.delete(event.playerId)
+	countdownActivePilots.delete(event.playerId)
 })
 
 system.runInterval(() => {
@@ -972,6 +1148,10 @@ system.runInterval(() => {
 system.runInterval(() => {
 	tickPlanetaryMobSpawner()
 }, MOB_SPAWN_INTERVAL)
+
+system.runInterval(() => {
+	tickCityLifeAndDiscoveries(registry, earthCityIndex)
+}, CITY_LIFE_INTERVAL)
 
 system.beforeEvents.startup.subscribe((event) => {
 	const registryCmd = event.customCommandRegistry

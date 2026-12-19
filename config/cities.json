@@ -1,18 +1,299 @@
 {
 	"landmarks": [
 		{
-			"id": "barcelona",
-			"name": "Barcelona",
+			"id": "kaliningrad",
+			"name": "Kaliningrad",
+			"nameRu": "Калининград",
+			"region": "russia",
 			"planetId": "earth",
-			"lat": 41.3851,
-			"lon": 2.1734,
+			"lat": 54.7104,
+			"lon": 20.4522,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "murmansk",
+			"name": "Murmansk",
+			"nameRu": "Мурманск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 68.9585,
+			"lon": 33.0827,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "arkhangelsk",
+			"name": "Arkhangelsk",
+			"nameRu": "Архангельск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 64.5401,
+			"lon": 40.5433,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "nnovgorod",
+			"name": "Nizhny Novgorod",
+			"nameRu": "Нижний Новгород",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 56.2965,
+			"lon": 43.9361,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 24
+		},
+		{
+			"id": "voronezh",
+			"name": "Voronezh",
+			"nameRu": "Воронеж",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 51.672,
+			"lon": 39.1843,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "rostov",
+			"name": "Rostov-on-Don",
+			"nameRu": "Ростов-на-Дону",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 47.2357,
+			"lon": 39.7015,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 24
+		},
+		{
+			"id": "krasnodar",
+			"name": "Krasnodar",
+			"nameRu": "Краснодар",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 45.0355,
+			"lon": 38.9753,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "volgograd",
+			"name": "Volgograd",
+			"nameRu": "Волгоград",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 48.708,
+			"lon": 44.5133,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "samara",
+			"name": "Samara",
+			"nameRu": "Самара",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 53.1959,
+			"lon": 50.1002,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 24
+		},
+		{
+			"id": "ufa",
+			"name": "Ufa",
+			"nameRu": "Уфа",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 54.7388,
+			"lon": 55.9721,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 24
+		},
+		{
+			"id": "perm",
+			"name": "Perm",
+			"nameRu": "Пермь",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 58.0105,
+			"lon": 56.2502,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "chelyabinsk",
+			"name": "Chelyabinsk",
+			"nameRu": "Челябинск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 55.1644,
+			"lon": 61.4368,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "tyumen",
+			"name": "Tyumen",
+			"nameRu": "Тюмень",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 57.1522,
+			"lon": 65.5272,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "omsk",
+			"name": "Omsk",
+			"nameRu": "Омск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 54.9885,
+			"lon": 73.3242,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 24
+		},
+		{
+			"id": "tomsk",
+			"name": "Tomsk",
+			"nameRu": "Томск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 56.4977,
+			"lon": 84.9744,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "krasnoyarsk",
+			"name": "Krasnoyarsk",
+			"nameRu": "Красноярск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 56.0153,
+			"lon": 92.8932,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 24
+		},
+		{
+			"id": "yakutsk",
+			"name": "Yakutsk",
+			"nameRu": "Якутск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 62.0355,
+			"lon": 129.6755,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "magadan",
+			"name": "Magadan",
+			"nameRu": "Магадан",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 59.5612,
+			"lon": 150.8301,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 20
+		},
+		{
+			"id": "khabarovsk",
+			"name": "Khabarovsk",
+			"nameRu": "Хабаровск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 48.4827,
+			"lon": 135.0838,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 24
+		},
+		{
+			"id": "kamchatka",
+			"name": "Petropavlovsk-Kamchatsky",
+			"nameRu": "Петропавловск-Камчатский",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 53.0245,
+			"lon": 158.6435,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 20
+		},
+		{
+			"id": "astana",
+			"name": "Astana",
+			"nameRu": "Астана",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 51.1605,
+			"lon": 71.4704,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 24
+		},
+		{
+			"id": "tashkent",
+			"name": "Tashkent",
+			"nameRu": "Ташкент",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 41.2995,
+			"lon": 69.2401,
+			"kind": "town_fountain",
+			"cityStyle": "desert",
+			"cityRadius": 24
+		},
+		{
+			"id": "yerevan",
+			"name": "Yerevan",
+			"nameRu": "Ереван",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 40.1792,
+			"lon": 44.4991,
 			"kind": "town_fountain",
 			"cityStyle": "europe",
-			"cityRadius": 26
+			"cityRadius": 22
 		},
+		{
+			"id": "baku",
+			"name": "Baku",
+			"nameRu": "Баку",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 40.4093,
+			"lon": 49.8671,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 24
+		},
+
 		{
 			"id": "seville",
 			"name": "Seville",
+			"nameRu": "Севилья",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 37.3891,
 			"lon": -5.9845,
@@ -23,6 +304,8 @@
 		{
 			"id": "valencia",
 			"name": "Valencia",
+			"nameRu": "Валенсия",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 39.4699,
 			"lon": -0.3763,
@@ -33,6 +316,8 @@
 		{
 			"id": "lisbon",
 			"name": "Lisbon",
+			"nameRu": "Лиссабон",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 38.7223,
 			"lon": -9.1393,
@@ -41,28 +326,22 @@
 			"cityRadius": 24
 		},
 		{
-			"id": "berlin",
-			"name": "Berlin",
-			"planetId": "earth",
-			"lat": 52.52,
-			"lon": 13.405,
-			"kind": "town_fountain",
-			"cityStyle": "europe",
-			"cityRadius": 28
-		},
-		{
 			"id": "amsterdam",
 			"name": "Amsterdam",
+			"nameRu": "Амстердам",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 52.3676,
 			"lon": 4.9041,
 			"kind": "town_fountain",
-			"cityStyle": "europe",
+			"cityStyle": "village",
 			"cityRadius": 22
 		},
 		{
 			"id": "milan",
 			"name": "Milan",
+			"nameRu": "Милан",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 45.4642,
 			"lon": 9.19,
@@ -73,6 +352,8 @@
 		{
 			"id": "vienna",
 			"name": "Vienna",
+			"nameRu": "Вена",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 48.2082,
 			"lon": 16.3738,
@@ -83,36 +364,68 @@
 		{
 			"id": "prague",
 			"name": "Prague",
+			"nameRu": "Прага",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 50.0755,
 			"lon": 14.4378,
 			"kind": "town_fountain",
-			"cityStyle": "europe",
+			"cityStyle": "village",
 			"cityRadius": 22
 		},
 		{
 			"id": "warsaw",
 			"name": "Warsaw",
+			"nameRu": "Варшава",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 52.2297,
 			"lon": 21.0122,
 			"kind": "town_fountain",
 			"cityStyle": "europe",
-			"cityRadius": 26
+			"cityRadius": 24
 		},
 		{
 			"id": "stockholm",
 			"name": "Stockholm",
+			"nameRu": "Стокгольм",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 59.3293,
 			"lon": 18.0686,
 			"kind": "town_fountain",
-			"cityStyle": "europe",
+			"cityStyle": "village",
 			"cityRadius": 24
+		},
+		{
+			"id": "oslo",
+			"name": "Oslo",
+			"nameRu": "Осло",
+			"region": "europe",
+			"planetId": "earth",
+			"lat": 59.9139,
+			"lon": 10.7522,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
+			"id": "helsinki",
+			"name": "Helsinki",
+			"nameRu": "Хельсинки",
+			"region": "europe",
+			"planetId": "earth",
+			"lat": 60.1699,
+			"lon": 24.9384,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
 		},
 		{
 			"id": "athens",
 			"name": "Athens",
+			"nameRu": "Афины",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 37.9838,
 			"lon": 23.7275,
@@ -121,18 +434,10 @@
 			"cityRadius": 24
 		},
 		{
-			"id": "istanbul",
-			"name": "Istanbul",
-			"planetId": "earth",
-			"lat": 41.0082,
-			"lon": 28.9784,
-			"kind": "town_fountain",
-			"cityStyle": "europe",
-			"cityRadius": 28
-		},
-		{
 			"id": "kyiv",
 			"name": "Kyiv",
+			"nameRu": "Киев",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 50.4501,
 			"lon": 30.5234,
@@ -141,38 +446,23 @@
 			"cityRadius": 26
 		},
 		{
-			"id": "spb",
-			"name": "Saint Petersburg",
+			"id": "reykjavik",
+			"name": "Reykjavik",
+			"nameRu": "Рейкьявик",
+			"region": "europe",
 			"planetId": "earth",
-			"lat": 59.9311,
-			"lon": 30.3609,
+			"lat": 64.1466,
+			"lon": -21.9426,
 			"kind": "town_fountain",
-			"cityStyle": "europe",
-			"cityRadius": 26
+			"cityStyle": "village",
+			"cityRadius": 20
 		},
-		{
-			"id": "novosibirsk",
-			"name": "Novosibirsk",
-			"planetId": "earth",
-			"lat": 55.0084,
-			"lon": 82.9357,
-			"kind": "town_fountain",
-			"cityStyle": "europe",
-			"cityRadius": 24
-		},
-		{
-			"id": "losangeles",
-			"name": "Los Angeles",
-			"planetId": "earth",
-			"lat": 34.0522,
-			"lon": -118.2437,
-			"kind": "town_fountain",
-			"cityStyle": "metro",
-			"cityRadius": 28
-		},
+
 		{
 			"id": "sanfrancisco",
 			"name": "San Francisco",
+			"nameRu": "Сан-Франциско",
+			"region": "americas",
 			"planetId": "earth",
 			"lat": 37.7749,
 			"lon": -122.4194,
@@ -181,8 +471,22 @@
 			"cityRadius": 24
 		},
 		{
+			"id": "seattle",
+			"name": "Seattle",
+			"nameRu": "Сиэтл",
+			"region": "americas",
+			"planetId": "earth",
+			"lat": 47.6062,
+			"lon": -122.3321,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
 			"id": "chicago",
 			"name": "Chicago",
+			"nameRu": "Чикаго",
+			"region": "americas",
 			"planetId": "earth",
 			"lat": 41.8781,
 			"lon": -87.6298,
@@ -191,8 +495,22 @@
 			"cityRadius": 28
 		},
 		{
+			"id": "dallas",
+			"name": "Dallas",
+			"nameRu": "Даллас",
+			"region": "americas",
+			"planetId": "earth",
+			"lat": 32.7767,
+			"lon": -96.797,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 24
+		},
+		{
 			"id": "miami",
 			"name": "Miami",
+			"nameRu": "Майами",
+			"region": "americas",
 			"planetId": "earth",
 			"lat": 25.7617,
 			"lon": -80.1918,
@@ -203,6 +521,8 @@
 		{
 			"id": "toronto",
 			"name": "Toronto",
+			"nameRu": "Торонто",
+			"region": "americas",
 			"planetId": "earth",
 			"lat": 43.6532,
 			"lon": -79.3832,
@@ -211,18 +531,22 @@
 			"cityRadius": 26
 		},
 		{
-			"id": "mexico",
-			"name": "Mexico City",
+			"id": "vancouver",
+			"name": "Vancouver",
+			"nameRu": "Ванкувер",
+			"region": "americas",
 			"planetId": "earth",
-			"lat": 19.4326,
-			"lon": -99.1332,
+			"lat": 49.2827,
+			"lon": -123.1207,
 			"kind": "town_fountain",
-			"cityStyle": "tropical",
-			"cityRadius": 28
+			"cityStyle": "village",
+			"cityRadius": 22
 		},
 		{
 			"id": "bogota",
 			"name": "Bogota",
+			"nameRu": "Богота",
+			"region": "americas",
 			"planetId": "earth",
 			"lat": 4.711,
 			"lon": -74.0721,
@@ -233,6 +557,8 @@
 		{
 			"id": "lima",
 			"name": "Lima",
+			"nameRu": "Лима",
+			"region": "americas",
 			"planetId": "earth",
 			"lat": -12.0464,
 			"lon": -77.0428,
@@ -243,6 +569,8 @@
 		{
 			"id": "saopaulo",
 			"name": "Sao Paulo",
+			"nameRu": "Сан-Паулу",
+			"region": "americas",
 			"planetId": "earth",
 			"lat": -23.5505,
 			"lon": -46.6333,
@@ -251,18 +579,10 @@
 			"cityRadius": 28
 		},
 		{
-			"id": "buenosaires",
-			"name": "Buenos Aires",
-			"planetId": "earth",
-			"lat": -34.6037,
-			"lon": -58.3816,
-			"kind": "town_fountain",
-			"cityStyle": "europe",
-			"cityRadius": 28
-		},
-		{
 			"id": "santiago",
 			"name": "Santiago",
+			"nameRu": "Сантьяго",
+			"region": "americas",
 			"planetId": "earth",
 			"lat": -33.4489,
 			"lon": -70.6693,
@@ -270,9 +590,12 @@
 			"cityStyle": "europe",
 			"cityRadius": 24
 		},
+
 		{
 			"id": "casablanca",
 			"name": "Casablanca",
+			"nameRu": "Касабланка",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 33.5731,
 			"lon": -7.5898,
@@ -283,6 +606,8 @@
 		{
 			"id": "lagos",
 			"name": "Lagos",
+			"nameRu": "Лагос",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 6.5244,
 			"lon": 3.3792,
@@ -293,16 +618,20 @@
 		{
 			"id": "nairobi",
 			"name": "Nairobi",
+			"nameRu": "Найроби",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": -1.2921,
 			"lon": 36.8219,
 			"kind": "town_fountain",
-			"cityStyle": "tropical",
+			"cityStyle": "village",
 			"cityRadius": 24
 		},
 		{
 			"id": "addisababa",
 			"name": "Addis Ababa",
+			"nameRu": "Аддис-Абеба",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 9.03,
 			"lon": 38.74,
@@ -313,6 +642,8 @@
 		{
 			"id": "capetown",
 			"name": "Cape Town",
+			"nameRu": "Кейптаун",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": -33.9249,
 			"lon": 18.4241,
@@ -321,18 +652,10 @@
 			"cityRadius": 26
 		},
 		{
-			"id": "dubai",
-			"name": "Dubai",
-			"planetId": "earth",
-			"lat": 25.2048,
-			"lon": 55.2708,
-			"kind": "town_fountain",
-			"cityStyle": "metro",
-			"cityRadius": 28
-		},
-		{
 			"id": "riyadh",
 			"name": "Riyadh",
+			"nameRu": "Эр-Рияд",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 24.7136,
 			"lon": 46.6753,
@@ -341,8 +664,22 @@
 			"cityRadius": 26
 		},
 		{
+			"id": "tehran",
+			"name": "Tehran",
+			"nameRu": "Тегеран",
+			"region": "asia",
+			"planetId": "earth",
+			"lat": 35.6892,
+			"lon": 51.389,
+			"kind": "town_fountain",
+			"cityStyle": "desert",
+			"cityRadius": 26
+		},
+		{
 			"id": "mumbai",
 			"name": "Mumbai",
+			"nameRu": "Мумбаи",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 19.076,
 			"lon": 72.8777,
@@ -353,6 +690,8 @@
 		{
 			"id": "bengaluru",
 			"name": "Bengaluru",
+			"nameRu": "Бангалор",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 12.9716,
 			"lon": 77.5946,
@@ -363,6 +702,8 @@
 		{
 			"id": "bangkok",
 			"name": "Bangkok",
+			"nameRu": "Бангкок",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 13.7563,
 			"lon": 100.5018,
@@ -371,8 +712,22 @@
 			"cityRadius": 28
 		},
 		{
+			"id": "hanoi",
+			"name": "Hanoi",
+			"nameRu": "Ханой",
+			"region": "asia",
+			"planetId": "earth",
+			"lat": 21.0285,
+			"lon": 105.8542,
+			"kind": "town_fountain",
+			"cityStyle": "tropical",
+			"cityRadius": 24
+		},
+		{
 			"id": "singapore",
 			"name": "Singapore",
+			"nameRu": "Сингапур",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 1.3521,
 			"lon": 103.8198,
@@ -383,6 +738,8 @@
 		{
 			"id": "jakarta",
 			"name": "Jakarta",
+			"nameRu": "Джакарта",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": -6.2088,
 			"lon": 106.8456,
@@ -393,6 +750,8 @@
 		{
 			"id": "shanghai",
 			"name": "Shanghai",
+			"nameRu": "Шанхай",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 31.2304,
 			"lon": 121.4737,
@@ -401,8 +760,22 @@
 			"cityRadius": 30
 		},
 		{
+			"id": "chengdu",
+			"name": "Chengdu",
+			"nameRu": "Чэнду",
+			"region": "asia",
+			"planetId": "earth",
+			"lat": 30.5728,
+			"lon": 104.0668,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 24
+		},
+		{
 			"id": "hongkong",
 			"name": "Hong Kong",
+			"nameRu": "Гонконг",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 22.3193,
 			"lon": 114.1694,
@@ -413,6 +786,8 @@
 		{
 			"id": "seoul",
 			"name": "Seoul",
+			"nameRu": "Сеул",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 37.5665,
 			"lon": 126.978,
@@ -423,6 +798,8 @@
 		{
 			"id": "osaka",
 			"name": "Osaka",
+			"nameRu": "Осака",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 34.6937,
 			"lon": 135.5023,
@@ -433,6 +810,8 @@
 		{
 			"id": "melbourne",
 			"name": "Melbourne",
+			"nameRu": "Мельбурн",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": -37.8136,
 			"lon": 144.9631,
@@ -441,13 +820,27 @@
 			"cityRadius": 26
 		},
 		{
+			"id": "perth",
+			"name": "Perth",
+			"nameRu": "Перт",
+			"region": "asia",
+			"planetId": "earth",
+			"lat": -31.9505,
+			"lon": 115.8605,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 22
+		},
+		{
 			"id": "auckland",
 			"name": "Auckland",
+			"nameRu": "Окленд",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": -36.8485,
 			"lon": 174.7633,
 			"kind": "town_fountain",
-			"cityStyle": "europe",
+			"cityStyle": "village",
 			"cityRadius": 24
 		}
 	]

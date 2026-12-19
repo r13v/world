@@ -1,4 +1,4 @@
-import { type Player, system } from "@minecraft/server"
+import { type Player, type RawMessage, system, world } from "@minecraft/server"
 import {
 	ActionFormData,
 	type ActionFormResponse,
@@ -10,6 +10,8 @@ import type { LandmarkDefinition, PlanetDefinition } from "../core/types.ts"
 
 const USER_BUSY_RETRY_TICKS = 6
 const USER_BUSY_MAX_ATTEMPTS = 8
+
+const REGIONS = ["russia", "europe", "americas", "asia", "space"] as const
 
 function sleepTicks(ticks: number): Promise<void> {
 	return new Promise((resolve) => {
@@ -35,22 +37,22 @@ async function showWhenReady<T extends ActionFormResponse | ModalFormResponse>(
 		await sleepTicks(USER_BUSY_RETRY_TICKS)
 	}
 	if (player.isValid) {
-		player.sendMessage(
-			"[world] Close chat or current menu first to open Space Navigation Remote.",
-		)
+		player.sendMessage({ translate: "world.msg.busy" })
 	}
 	return null
 }
 
 interface SpaceRemoteStatus {
-	locationLabel: string
-	planetLabel: string
+	planetId: string
 	gravityLabel: string
 	geoLabel: string
 	altitudeY: number
 	oxygenPercent: number
 	hasSuit: boolean
 	ridingRocket: boolean
+	discoveredCities: number
+	discoveredPlanets: number
+	totalPlanets: number
 }
 
 export interface SpaceRemoteDeps {
@@ -64,12 +66,14 @@ export interface SpaceRemoteDeps {
 	) => void
 	gotoLandmark: (player: Player, landmarkId: string) => void
 	deployRocket: (player: Player) => void
-	launchRocket: (player: Player) => void
+	launchRocketTo: (player: Player, targetPlanetId: string) => void
 	grantSpaceKit: (player: Player) => void
+	toggleGameMode: (player: Player) => void
+	teleportToFriend: (player: Player, target: Player) => void
 	getStatus: (player: Player) => SpaceRemoteStatus
 }
 
-function planetBadge(p: PlanetDefinition): string {
+function planetButtonLabel(p: PlanetDefinition): RawMessage {
 	const tags: string[] = [`${p.gravity}g`]
 	if (!p.breathable) {
 		tags.push("No O2")
@@ -80,7 +84,39 @@ function planetBadge(p: PlanetDefinition): string {
 	if (p.gravity > 1.2) {
 		tags.push("HEAVY")
 	}
-	return `${p.id.toUpperCase()} (${tags.join(" | ")})`
+	return {
+		rawtext: [
+			{ translate: `world.planet.${p.id}` },
+			{ text: ` (${tags.join(" | ")})` },
+		],
+	}
+}
+
+export async function openRocketDestinationMenu(
+	player: Player,
+	deps: SpaceRemoteDeps,
+): Promise<void> {
+	const form = new ActionFormData()
+		.title({ translate: "world.ui.rocket.title" })
+		.body({ translate: "world.ui.rocket.body" })
+
+	for (const p of deps.planets) {
+		form.button(planetButtonLabel(p))
+	}
+	form.button({ translate: "world.planet.orbit" })
+
+	const res = await showWhenReady(player, () => form.show(player))
+	if (!res || res.canceled || res.selection === undefined) {
+		return
+	}
+	if (res.selection < deps.planets.length) {
+		const target = deps.planets[res.selection]
+		if (target) {
+			deps.launchRocketTo(player, target.id)
+		}
+		return
+	}
+	deps.launchRocketTo(player, "orbit")
 }
 
 async function openPlanetsMenu(
@@ -88,55 +124,116 @@ async function openPlanetsMenu(
 	deps: SpaceRemoteDeps,
 ): Promise<void> {
 	const form = new ActionFormData()
-		.title("Planets & Orbit")
-		.body("Select destination:")
-		.button("ORBIT (Zero-G View)")
+		.title({ translate: "world.ui.planets.title" })
+		.body({ translate: "world.ui.planets.body" })
 
 	for (const p of deps.planets) {
-		form.button(planetBadge(p))
+		form.button(planetButtonLabel(p))
 	}
-	form.button("< Back")
+	form.button({ translate: "world.planet.orbit" })
+	form.button({ translate: "world.ui.btn.back" })
 
 	const res = await showWhenReady(player, () => form.show(player))
 	if (!res || res.canceled || res.selection === undefined) {
 		return
 	}
-	if (res.selection === 0) {
-		deps.goOrbit(player)
-		return
-	}
-	const planetIndex = res.selection - 1
-	if (planetIndex < deps.planets.length) {
-		const target = deps.planets[planetIndex]
+	if (res.selection < deps.planets.length) {
+		const target = deps.planets[res.selection]
 		if (target) {
 			deps.landOnPlanet(player, target.id)
 		}
 		return
 	}
+	if (res.selection === deps.planets.length) {
+		deps.goOrbit(player)
+		return
+	}
 	await openSpaceRemoteMenu(player, deps)
 }
 
-async function openLandmarksMenu(
+async function openRegionCitiesMenu(
 	player: Player,
+	region: string,
 	deps: SpaceRemoteDeps,
 ): Promise<void> {
+	const items = deps.landmarks.filter((lm) => (lm.region ?? "asia") === region)
 	const form = new ActionFormData()
-		.title("World Landmarks & Bases")
-		.body("Instant travel to landmarks and planetary outposts:")
+		.title({ translate: `world.ui.region.${region}` })
+		.body({ translate: "world.ui.planets.body" })
 
-	for (const lm of deps.landmarks) {
-		form.button(`${lm.name}\n[${lm.planetId.toUpperCase()}]`)
+	for (const lm of items) {
+		form.button({ translate: `world.place.${lm.id}` })
 	}
-	form.button("< Back")
+	form.button({ translate: "world.ui.btn.back" })
 
 	const res = await showWhenReady(player, () => form.show(player))
 	if (!res || res.canceled || res.selection === undefined) {
 		return
 	}
-	if (res.selection < deps.landmarks.length) {
-		const lm = deps.landmarks[res.selection]
+	if (res.selection < items.length) {
+		const lm = items[res.selection]
 		if (lm) {
 			deps.gotoLandmark(player, lm.id)
+		}
+		return
+	}
+	await openRegionsMenu(player, deps)
+}
+
+async function openRegionsMenu(
+	player: Player,
+	deps: SpaceRemoteDeps,
+): Promise<void> {
+	const form = new ActionFormData()
+		.title({ translate: "world.ui.regions.title" })
+		.body({ translate: "world.ui.regions.body" })
+
+	for (const reg of REGIONS) {
+		form.button({ translate: `world.ui.region.${reg}` })
+	}
+	form.button({ translate: "world.ui.btn.back" })
+
+	const res = await showWhenReady(player, () => form.show(player))
+	if (!res || res.canceled || res.selection === undefined) {
+		return
+	}
+	const chosen = REGIONS[res.selection]
+	if (chosen) {
+		await openRegionCitiesMenu(player, chosen, deps)
+		return
+	}
+	await openSpaceRemoteMenu(player, deps)
+}
+
+async function openFriendsMenu(
+	player: Player,
+	deps: SpaceRemoteDeps,
+): Promise<void> {
+	const others = world
+		.getAllPlayers()
+		.filter((p) => p.isValid && p.id !== player.id)
+
+	const form = new ActionFormData()
+		.title({ translate: "world.ui.friends.title" })
+		.body(
+			others.length > 0
+				? { translate: "world.ui.friends.body" }
+				: { translate: "world.ui.friends.none" },
+		)
+
+	for (const other of others) {
+		form.button(other.name)
+	}
+	form.button({ translate: "world.ui.btn.back" })
+
+	const res = await showWhenReady(player, () => form.show(player))
+	if (!res || res.canceled || res.selection === undefined) {
+		return
+	}
+	if (res.selection < others.length) {
+		const target = others[res.selection]
+		if (target?.isValid) {
+			deps.teleportToFriend(player, target)
 		}
 		return
 	}
@@ -147,12 +244,18 @@ async function openCoordsMenu(
 	player: Player,
 	deps: SpaceRemoteDeps,
 ): Promise<void> {
-	const planetNames = deps.planets.map((p) => p.id.toUpperCase())
+	const planetNames = deps.planets.map((p) => ({
+		translate: `world.planet.${p.id}`,
+	}))
 	const form = new ModalFormData()
-		.title("Land by Coordinates")
-		.dropdown("Target Planet", planetNames)
-		.textField("Latitude (-90 to 90)", "48.86", { defaultValue: "48.86" })
-		.textField("Longitude (-180 to 180)", "2.29", { defaultValue: "2.29" })
+		.title({ translate: "world.ui.coords.title" })
+		.dropdown({ translate: "world.ui.coords.planet" }, planetNames)
+		.textField({ translate: "world.ui.coords.lat" }, "56.85", {
+			defaultValue: "56.85",
+		})
+		.textField({ translate: "world.ui.coords.lon" }, "53.21", {
+			defaultValue: "53.21",
+		})
 
 	const res = await showWhenReady(player, () => form.show(player))
 	if (!res || res.canceled || !res.formValues) {
@@ -167,7 +270,6 @@ async function openCoordsMenu(
 	const planet = deps.planets[planetIdx]
 
 	if (!planet) {
-		player.sendMessage("[world] ERROR: invalid planet selection.")
 		return
 	}
 	if (
@@ -194,12 +296,12 @@ async function openRocketKitMenu(
 	deps: SpaceRemoteDeps,
 ): Promise<void> {
 	const form = new ActionFormData()
-		.title("Rocket & Space Kit")
-		.body("Manage your spacecraft and gear:")
-		.button("Deploy Rocket Here")
-		.button("Ignite Boarded Rocket")
-		.button("Grant Full Space Kit")
-		.button("< Back")
+		.title({ translate: "world.ui.kit.title" })
+		.body({ translate: "world.ui.kit.body" })
+		.button({ translate: "world.ui.kit.deploy" })
+		.button({ translate: "world.ui.kit.launch" })
+		.button({ translate: "world.ui.kit.grant" })
+		.button({ translate: "world.ui.btn.back" })
 
 	const res = await showWhenReady(player, () => form.show(player))
 	if (!res || res.canceled || res.selection === undefined) {
@@ -210,7 +312,7 @@ async function openRocketKitMenu(
 			deps.deployRocket(player)
 			return
 		case 1:
-			deps.launchRocket(player)
+			await openRocketDestinationMenu(player, deps)
 			return
 		case 2:
 			deps.grantSpaceKit(player)
@@ -225,22 +327,20 @@ async function openStatusMenu(
 	deps: SpaceRemoteDeps,
 ): Promise<void> {
 	const st = deps.getStatus(player)
-	const body = [
-		`Planet: ${st.planetLabel}`,
-		`Location: ${st.locationLabel}`,
-		`Coordinates: ${st.geoLabel}`,
-		`Altitude Y: ${st.altitudeY}`,
-		`Gravity: ${st.gravityLabel}`,
-		`Oxygen: ${st.oxygenPercent}%`,
-		`Space Helmet: ${st.hasSuit ? "Equipped" : "Missing"}`,
-		`Rocket: ${st.ridingRocket ? "Boarded" : "On foot"}`,
-	].join("\n")
+	const body: RawMessage = {
+		rawtext: [
+			{ translate: `world.planet.${st.planetId}` },
+			{
+				text: `\nCoords: ${st.geoLabel} | Y: ${st.altitudeY}\nGravity: ${st.gravityLabel} | O2: ${st.oxygenPercent}%${st.hasSuit ? " [SUIT]" : ""}\nPlanets: ${st.discoveredPlanets}/${st.totalPlanets} | Cities: ${st.discoveredCities}`,
+			},
+		],
+	}
 
 	const res = await showWhenReady(player, () =>
 		new ActionFormData()
-			.title("Environment Status")
+			.title({ translate: "world.ui.status.title" })
 			.body(body)
-			.button("< Back")
+			.button({ translate: "world.ui.btn.back" })
 			.show(player),
 	)
 
@@ -255,15 +355,22 @@ export async function openSpaceRemoteMenu(
 ): Promise<void> {
 	const st = deps.getStatus(player)
 	const form = new ActionFormData()
-		.title("Space Navigation Remote")
-		.body(
-			`${st.planetLabel} | g:${st.gravityLabel} | O2:${st.oxygenPercent}%${st.hasSuit ? " [SUIT]" : ""}`,
-		)
-		.button("Planets & Orbit")
-		.button("World Landmarks & Bases")
-		.button("Land by (lat, lon)")
-		.button("Rocket & Space Kit")
-		.button("Environment Status")
+		.title({ translate: "world.ui.title" })
+		.body({
+			rawtext: [
+				{ translate: `world.planet.${st.planetId}` },
+				{
+					text: ` | g:${st.gravityLabel} | O2:${st.oxygenPercent}% | ${st.discoveredPlanets}/${st.totalPlanets}`,
+				},
+			],
+		})
+		.button({ translate: "world.ui.btn.planets" })
+		.button({ translate: "world.ui.btn.cities" })
+		.button({ translate: "world.ui.btn.friends" })
+		.button({ translate: "world.ui.btn.rocket" })
+		.button({ translate: "world.ui.btn.mode" })
+		.button({ translate: "world.ui.btn.coords" })
+		.button({ translate: "world.ui.btn.status" })
 
 	const res = await showWhenReady(player, () => form.show(player))
 	if (!res || res.canceled || res.selection === undefined) {
@@ -275,15 +382,21 @@ export async function openSpaceRemoteMenu(
 			await openPlanetsMenu(player, deps)
 			return
 		case 1:
-			await openLandmarksMenu(player, deps)
+			await openRegionsMenu(player, deps)
 			return
 		case 2:
-			await openCoordsMenu(player, deps)
+			await openFriendsMenu(player, deps)
 			return
 		case 3:
 			await openRocketKitMenu(player, deps)
 			return
 		case 4:
+			deps.toggleGameMode(player)
+			return
+		case 5:
+			await openCoordsMenu(player, deps)
+			return
+		case 6:
 			await openStatusMenu(player, deps)
 			return
 	}

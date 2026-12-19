@@ -28,6 +28,8 @@ export interface VehicleComponent {
 	ridingRocket: boolean
 	launching: boolean
 	thrustSpeed: number
+	targetPlanetId: string | null
+	launchCeilingY: number
 }
 
 export interface ViewComponent {

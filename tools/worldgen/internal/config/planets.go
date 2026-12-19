@@ -73,6 +73,8 @@ type PlanetsConfig struct {
 type LandmarkDefinition struct {
 	ID         string  `json:"id"`
 	Name       string  `json:"name"`
+	NameRu     string  `json:"nameRu,omitempty"`
+	Region     string  `json:"region,omitempty"`
 	PlanetID   string  `json:"planetId"`
 	Lat        float64 `json:"lat"`
 	Lon        float64 `json:"lon"`

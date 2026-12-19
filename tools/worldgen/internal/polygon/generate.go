@@ -294,27 +294,54 @@ type blockPalette struct {
 	oakLog           uint32
 	oakLeaves        uint32
 	oakPlanks        uint32
+	spruceLog        uint32
+	spruceLeaves     uint32
+	birchLog         uint32
+	birchLeaves      uint32
+	jungleLog        uint32
+	jungleLeaves     uint32
+	acaciaLog        uint32
+	acaciaLeaves     uint32
+	shortGrass       uint32
+	poppy            uint32
+	dandelion        uint32
+	cactus           uint32
+	dirtPath         uint32
+	farmland         uint32
+	wheat            uint32
+	oakFence         uint32
+	torch            uint32
 	lunarTitaniumOre uint32
 	marsCrimsonOre   uint32
 	venusSulfurOre   uint32
 }
 
 type biomePalette struct {
-	ocean       uint32
-	beach       uint32
-	plains      uint32
-	forest      uint32
-	taiga       uint32
-	desert      uint32
-	jungle      uint32
-	savanna     uint32
-	badlands    uint32
-	stonyPeaks  uint32
-	snowyPlains uint32
-	snowySlopes uint32
+	ocean           uint32
+	deepOcean       uint32
+	frozenOcean     uint32
+	beach           uint32
+	plains          uint32
+	sunflowerPlains uint32
+	forest          uint32
+	birchForest     uint32
+	taiga           uint32
+	snowyTaiga      uint32
+	desert          uint32
+	jungle          uint32
+	bambooJungle    uint32
+	savanna         uint32
+	badlands        uint32
+	stonyPeaks      uint32
+	snowyPlains     uint32
+	snowySlopes     uint32
 }
 
 func newBlockPalette() blockPalette {
+	wheatRID := world.BlockRuntimeID(block.WheatSeeds{})
+	if ripeWheat, ok := world.BlockByName("minecraft:wheat", map[string]any{"growth": int32(7)}); ok {
+		wheatRID = world.BlockRuntimeID(ripeWheat)
+	}
 	return blockPalette{
 		bedrock:          world.BlockRuntimeID(block.Bedrock{}),
 		stone:            world.BlockRuntimeID(block.Stone{}),
@@ -348,6 +375,23 @@ func newBlockPalette() blockPalette {
 		oakLog:           world.BlockRuntimeID(block.Log{Wood: block.OakWood()}),
 		oakLeaves:        world.BlockRuntimeID(block.Leaves{Type: block.OakLeaves(), Persistent: true}),
 		oakPlanks:        world.BlockRuntimeID(block.Planks{Wood: block.OakWood()}),
+		spruceLog:        world.BlockRuntimeID(block.Log{Wood: block.SpruceWood()}),
+		spruceLeaves:     world.BlockRuntimeID(block.Leaves{Type: block.SpruceLeaves(), Persistent: true}),
+		birchLog:         world.BlockRuntimeID(block.Log{Wood: block.BirchWood()}),
+		birchLeaves:      world.BlockRuntimeID(block.Leaves{Type: block.BirchLeaves(), Persistent: true}),
+		jungleLog:        world.BlockRuntimeID(block.Log{Wood: block.JungleWood()}),
+		jungleLeaves:     world.BlockRuntimeID(block.Leaves{Type: block.JungleLeaves(), Persistent: true}),
+		acaciaLog:        world.BlockRuntimeID(block.Log{Wood: block.AcaciaWood()}),
+		acaciaLeaves:     world.BlockRuntimeID(block.Leaves{Type: block.AcaciaLeaves(), Persistent: true}),
+		shortGrass:       world.BlockRuntimeID(block.ShortGrass{}),
+		poppy:            world.BlockRuntimeID(block.Flower{Type: block.Poppy()}),
+		dandelion:        world.BlockRuntimeID(block.Flower{Type: block.Dandelion()}),
+		cactus:           world.BlockRuntimeID(block.Cactus{}),
+		dirtPath:         world.BlockRuntimeID(block.DirtPath{}),
+		farmland:         world.BlockRuntimeID(block.Farmland{Hydration: 7}),
+		wheat:            wheatRID,
+		oakFence:         world.BlockRuntimeID(block.WoodFence{Wood: block.OakWood()}),
+		torch:            world.BlockRuntimeID(block.Torch{}),
 		lunarTitaniumOre: world.BlockRuntimeID(lunarTitaniumBlock),
 		marsCrimsonOre:   world.BlockRuntimeID(marsCrimsonBlock),
 		venusSulfurOre:   world.BlockRuntimeID(venusSulfurBlock),
@@ -361,12 +405,18 @@ func newBiomePalette() (biomePalette, error) {
 		raw int
 	}{
 		{&bp.ocean, biome.Ocean{}.EncodeBiome()},
+		{&bp.deepOcean, biome.DeepOcean{}.EncodeBiome()},
+		{&bp.frozenOcean, biome.FrozenOcean{}.EncodeBiome()},
 		{&bp.beach, biome.Beach{}.EncodeBiome()},
 		{&bp.plains, biome.Plains{}.EncodeBiome()},
+		{&bp.sunflowerPlains, biome.SunflowerPlains{}.EncodeBiome()},
 		{&bp.forest, biome.Forest{}.EncodeBiome()},
+		{&bp.birchForest, biome.BirchForest{}.EncodeBiome()},
 		{&bp.taiga, biome.Taiga{}.EncodeBiome()},
+		{&bp.snowyTaiga, biome.SnowyTaiga{}.EncodeBiome()},
 		{&bp.desert, biome.Desert{}.EncodeBiome()},
 		{&bp.jungle, biome.Jungle{}.EncodeBiome()},
+		{&bp.bambooJungle, biome.BambooJungle{}.EncodeBiome()},
 		{&bp.savanna, biome.Savanna{}.EncodeBiome()},
 		{&bp.badlands, biome.Badlands{}.EncodeBiome()},
 		{&bp.stonyPeaks, biome.StonyPeaks{}.EncodeBiome()},
@@ -471,7 +521,7 @@ func writeWorldsToMCDB(opts Options, earth, moon, mars, venus, jupiter *config.P
 	settings.Name = opts.WorldName
 	settings.Spawn = spawn
 	settings.DefaultGameMode = world.GameModeCreative
-	settings.Difficulty = world.DifficultyPeaceful
+	settings.Difficulty = world.DifficultyEasy
 	settings.Time = 6000
 	settings.TimeCycle = true
 	settings.WeatherCycle = false
@@ -622,6 +672,8 @@ func buildEarthChunk(
 ) *chunk.Chunk {
 	c := chunk.New(world.DefaultBlockRegistry, dimRange)
 	nearCities := chunkCities(cx, cz, cities)
+	var topYGrid [16][16]int16
+	var biomeGrid [16][16]uint32
 
 	for lx := range uint8(16) {
 		wx := cx*16 + int(lx)
@@ -643,6 +695,8 @@ func buildEarthChunk(
 				topRID = blocks.grass
 				subRID = blocks.dirt
 			}
+			topYGrid[lx][lz] = topY
+			biomeGrid[lx][lz] = biomeID
 
 			c.SetBlock(lx, minY, lz, 0, blocks.bedrock)
 			for y := minY + 1; y <= topY; y++ {
@@ -680,6 +734,7 @@ func buildEarthChunk(
 		}
 	}
 
+	populateChunkFlora(c, cx, cz, &topYGrid, &biomeGrid, nearCities, blocks, biomes)
 	for _, lm := range nearCities {
 		stampCityInChunk(c, cx, cz, lm, blocks)
 	}
@@ -729,7 +784,13 @@ func classifyGlobalEarthColumn(
 
 	if meters < 0 {
 		shade := uint8(min(max(int(128+meters/55.0), 26), 135))
-		return bm.ocean, b.sand, b.gravel, color.RGBA{R: 16, G: shade / 2, B: shade + 48, A: 255}
+		bio := bm.ocean
+		if absLat > 68 {
+			bio = bm.frozenOcean
+		} else if meters < -1200 {
+			bio = bm.deepOcean
+		}
+		return bio, b.sand, b.gravel, color.RGBA{R: 16, G: shade / 2, B: shade + 48, A: 255}
 	}
 
 	// Polar ice sheets & Greenland
@@ -757,6 +818,9 @@ func classifyGlobalEarthColumn(
 
 	// Tropical rainforest (Amazon, Congo, SE Asia)
 	if absLat < 12+jitter*0.8 && meters < 1100 {
+		if lon > 85 && lon < 145 {
+			return bm.bambooJungle, b.grass, b.dirt, color.RGBA{R: 42, G: 122, B: 52, A: 255}
+		}
 		return bm.jungle, b.grass, b.dirt, color.RGBA{R: 34, G: 112, B: 46, A: 255}
 	}
 
@@ -765,14 +829,23 @@ func classifyGlobalEarthColumn(
 		return bm.savanna, b.grass, b.dirt, color.RGBA{R: 138, G: 152, B: 68, A: 255}
 	}
 
-	// Boreal taiga
+	// Boreal snowy taiga & taiga
+	if absLat > 62+jitter*0.8 {
+		return bm.snowyTaiga, b.snow, b.dirt, color.RGBA{R: 190, G: 210, B: 212, A: 255}
+	}
 	if absLat > 54+jitter*0.9 {
 		return bm.taiga, b.grass, b.dirt, color.RGBA{R: 48, G: 98, B: 66, A: 255}
 	}
 
-	// Temperate forests & plains
+	// Temperate forests, birch forests (Eastern Europe / Russia) & plains
 	if meters >= 450 {
 		return bm.forest, b.grass, b.dirt, color.RGBA{R: 54, G: 122, B: 56, A: 255}
+	}
+	if lat > 48 && lon > 24 && lon < 95 && jitter > -0.4 {
+		return bm.birchForest, b.grass, b.dirt, color.RGBA{R: 68, G: 138, B: 64, A: 255}
+	}
+	if jitter > 1.2 {
+		return bm.sunflowerPlains, b.grass, b.dirt, color.RGBA{R: 98, G: 164, B: 74, A: 255}
 	}
 	return bm.plains, b.grass, b.dirt, color.RGBA{R: 86, G: 156, B: 74, A: 255}
 }

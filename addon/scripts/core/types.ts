@@ -53,6 +53,8 @@ export interface PlanetDefinition {
 export interface LandmarkDefinition {
 	id: string
 	name: string
+	nameRu?: string
+	region?: string
 	planetId: string
 	lat: number
 	lon: number

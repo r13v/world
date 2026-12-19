@@ -1,0 +1,253 @@
+import {
+	BlockSignComponent,
+	type Dimension,
+	type Player,
+	world,
+} from "@minecraft/server"
+import type { PlanetRegistry } from "../core/planet-registry.ts"
+import { geoToSurface } from "../core/projection.ts"
+import type { LandmarkDefinition } from "../core/types.ts"
+
+interface EarthCityPoint {
+	id: string
+	x: number
+	z: number
+	radius: number
+	hasCity: boolean
+}
+
+const CITY_POPULATED_PREFIX = "world:city_pop:"
+const PLAYER_VISITED_CITIES_PROP = "world:visited_cities"
+const PLAYER_VISITED_PLANETS_PROP = "world:visited_planets"
+
+const lastCityByPlayer = new Map<string, string>()
+
+function parseVisitedSet(player: Player, prop: string): Set<string> {
+	const raw = player.getDynamicProperty(prop)
+	if (typeof raw !== "string" || raw.length === 0) {
+		return new Set()
+	}
+	return new Set(raw.split(",").filter((v) => v.length > 0))
+}
+
+function saveVisitedSet(
+	player: Player,
+	prop: string,
+	items: Set<string>,
+): void {
+	player.setDynamicProperty(prop, Array.from(items).join(","))
+}
+
+export function getExplorerCounts(player: Player): {
+	cities: number
+	planets: number
+} {
+	return {
+		cities: parseVisitedSet(player, PLAYER_VISITED_CITIES_PROP).size,
+		planets: parseVisitedSet(player, PLAYER_VISITED_PLANETS_PROP).size,
+	}
+}
+
+export function buildEarthCityIndex(
+	registry: PlanetRegistry,
+	places: readonly LandmarkDefinition[],
+): EarthCityPoint[] {
+	const earth = registry.getById("earth")
+	if (!earth) {
+		return []
+	}
+	const out: EarthCityPoint[] = []
+	for (const lm of places) {
+		if (lm.planetId !== "earth") {
+			continue
+		}
+		const pt = geoToSurface(earth, { lat: lm.lat, lon: lm.lon })
+		out.push({
+			id: lm.id,
+			x: Math.round(pt.x),
+			z: Math.round(pt.z),
+			radius: lm.cityRadius ?? 22,
+			hasCity: Boolean(lm.cityStyle && (lm.cityRadius ?? 0) > 0),
+		})
+	}
+	return out
+}
+
+function populateCityOnce(dimension: Dimension, city: EarthCityPoint): void {
+	const key = `${CITY_POPULATED_PREFIX}${city.id}`
+	if (world.getDynamicProperty(key)) {
+		return
+	}
+
+	const signX = city.x
+	const signZ = city.z + 5
+	const top = dimension.getTopmostBlock({ x: signX, z: signZ })
+	if (!top) {
+		return
+	}
+
+	// Place a waxed oak_sign with auto-translated city name on the center plaza pedestal.
+	try {
+		const signBlock = dimension.getBlock({
+			x: signX,
+			y: top.location.y + 1,
+			z: signZ,
+		})
+		if (signBlock?.isAir) {
+			signBlock.setType("minecraft:standing_sign")
+			const signComp = signBlock.getComponent(BlockSignComponent.componentId)
+			if (signComp instanceof BlockSignComponent) {
+				signComp.setText({
+					rawtext: [
+						{ translate: `world.place.${city.id}` },
+						{ text: "\n" },
+						{ translate: "world.sign.footer" },
+					],
+				})
+				signComp.setWaxed(true)
+			}
+		}
+	} catch {
+		// Sign placement is best-effort if chunk is still settling.
+	}
+
+	if (city.hasCity) {
+		const villagerSpots: [number, number][] = [
+			[city.x + 6, city.z + 2],
+			[city.x - 6, city.z + 2],
+			[city.x + 2, city.z - 6],
+			[city.x - 2, city.z + 8],
+			[city.x + 9, city.z - 9],
+		]
+		for (const [vx, vz] of villagerSpots) {
+			const ground = dimension.getTopmostBlock({ x: vx, z: vz })
+			if (ground && !ground.isLiquid) {
+				try {
+					dimension.spawnEntity("minecraft:villager_v2", {
+						x: vx + 0.5,
+						y: ground.location.y + 1,
+						z: vz + 0.5,
+					})
+				} catch {
+					// Skip individual spawn if obstructed.
+				}
+			}
+		}
+
+		const golemGround = dimension.getTopmostBlock({
+			x: city.x - 5,
+			z: city.z - 5,
+		})
+		if (golemGround && !golemGround.isLiquid) {
+			try {
+				dimension.spawnEntity("minecraft:iron_golem", {
+					x: city.x - 4.5,
+					y: golemGround.location.y + 1,
+					z: city.z - 4.5,
+				})
+			} catch {
+				// Best-effort town guardian.
+			}
+		}
+
+		const catGround = dimension.getTopmostBlock({
+			x: city.x + 4,
+			z: city.z + 6,
+		})
+		if (catGround && !catGround.isLiquid) {
+			try {
+				dimension.spawnEntity("minecraft:cat", {
+					x: city.x + 4.5,
+					y: catGround.location.y + 1,
+					z: city.z + 6.5,
+				})
+			} catch {
+				// Best-effort town pet.
+			}
+		}
+	}
+
+	world.setDynamicProperty(key, true)
+}
+
+export function tickCityLifeAndDiscoveries(
+	registry: PlanetRegistry,
+	cities: readonly EarthCityPoint[],
+): void {
+	for (const player of world.getAllPlayers()) {
+		if (!player.isValid) {
+			continue
+		}
+
+		// Track planet discoveries and celebrate with the whole server!
+		const planet = registry.getByDimension(player.dimension.id)
+		if (planet) {
+			const visitedPlanets = parseVisitedSet(
+				player,
+				PLAYER_VISITED_PLANETS_PROP,
+			)
+			if (!visitedPlanets.has(planet.id)) {
+				visitedPlanets.add(planet.id)
+				saveVisitedSet(player, PLAYER_VISITED_PLANETS_PROP, visitedPlanets)
+				if (planet.id !== "earth") {
+					world.sendMessage({
+						translate: "world.msg.discovered_planet",
+						with: {
+							rawtext: [
+								{ text: player.name },
+								{ translate: `world.planet.${planet.id}` },
+							],
+						},
+					})
+					player.playSound("random.levelup")
+				}
+			}
+		}
+
+		if (player.dimension.id !== "minecraft:overworld") {
+			lastCityByPlayer.delete(player.id)
+			continue
+		}
+
+		const loc = player.location
+		let activeCity: EarthCityPoint | undefined
+		for (const city of cities) {
+			const triggerR = city.radius + 10
+			const dx = loc.x - city.x
+			const dz = loc.z - city.z
+			if (Math.abs(dx) <= triggerR && Math.abs(dz) <= triggerR) {
+				if (dx * dx + dz * dz <= triggerR * triggerR) {
+					activeCity = city
+					break
+				}
+			}
+		}
+
+		if (!activeCity) {
+			lastCityByPlayer.delete(player.id)
+			continue
+		}
+
+		populateCityOnce(player.dimension, activeCity)
+
+		if (lastCityByPlayer.get(player.id) !== activeCity.id) {
+			lastCityByPlayer.set(player.id, activeCity.id)
+			player.onScreenDisplay.setTitle({
+				translate: `world.place.${activeCity.id}`,
+			})
+
+			const visitedCities = parseVisitedSet(player, PLAYER_VISITED_CITIES_PROP)
+			if (!visitedCities.has(activeCity.id)) {
+				visitedCities.add(activeCity.id)
+				saveVisitedSet(player, PLAYER_VISITED_CITIES_PROP, visitedCities)
+				player.sendMessage({
+					translate: "world.msg.discovered_city",
+					with: {
+						rawtext: [{ translate: `world.place.${activeCity.id}` }],
+					},
+				})
+				player.playSound("random.orb")
+			}
+		}
+	}
+}

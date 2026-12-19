@@ -84,15 +84,38 @@ export function createFlightSystem(
 		for (const [entityId, loc] of ecs.query(Location)) {
 			const vehicle = ecs.get(entityId, Vehicle)
 			const inOrbit = registry.isOrbitDimension(loc.dimensionId)
-			const currentPlanet = registry.getByDimension(loc.dimensionId)
 
 			if (vehicle) {
 				const reachedCeiling =
-					currentPlanet !== undefined &&
-					loc.pos.y >= currentPlanet.atmosphereTopY
+					vehicle.launching &&
+					vehicle.launchCeilingY > 0 &&
+					loc.pos.y >= vehicle.launchCeilingY
 				if (!vehicle.ridingRocket || inOrbit || reachedCeiling) {
-					vehicle.launching = false
-					vehicle.thrustSpeed = 0
+					if (reachedCeiling && vehicle.targetPlanetId) {
+						const target = vehicle.targetPlanetId
+						vehicle.launching = false
+						vehicle.thrustSpeed = 0
+						vehicle.targetPlanetId = null
+						vehicle.launchCeilingY = 0
+						if (target === "orbit") {
+							ecs.set(entityId, FlightIntent, { forceOrbit: true })
+						} else {
+							const landingGeo =
+								target === "earth" ? undefined : { lat: 0, lon: 0 }
+							ecs.set(
+								entityId,
+								FlightIntent,
+								landingGeo
+									? { targetPlanetId: target, landingGeo }
+									: { targetPlanetId: target },
+							)
+						}
+					} else {
+						vehicle.launching = false
+						vehicle.thrustSpeed = 0
+						vehicle.targetPlanetId = null
+						vehicle.launchCeilingY = 0
+					}
 				} else if (vehicle.launching) {
 					const base =
 						vehicle.thrustSpeed > 0 ? vehicle.thrustSpeed : ROCKET_INITIAL_SPEED
@@ -179,10 +202,12 @@ export function createTransitionSystem(
 				if (vehicle) {
 					vehicle.launching = false
 					vehicle.thrustSpeed = 0
+					vehicle.targetPlanetId = null
+					vehicle.launchCeilingY = 0
 				}
 			}
 
-			// 1. Explicit flight intent (commands / flight computer) bypasses passive cooldown.
+			// 1. Explicit flight intent (commands / rocket launch / remote) bypasses passive cooldown.
 			const intent = ecs.get(entityId, FlightIntent)
 			if (intent) {
 				ecs.remove(entityId, FlightIntent)
@@ -209,14 +234,7 @@ export function createTransitionSystem(
 				continue
 			}
 
-			// 2. Passive surface -> orbit transition when crossing atmosphere ceiling.
-			if (currentPlanet && loc.pos.y >= currentPlanet.atmosphereTopY) {
-				resetVehicleOnTransition()
-				emitOrbitArrival(effects, entityId, registry, body, currentPlanet)
-				continue
-			}
-
-			// 3. Passive orbit -> surface landing when entering a planet's capture sphere.
+			// 2. Passive orbit -> surface landing when flying into a planet's capture sphere.
 			if (inOrbit) {
 				const captured = registry.findCapturePlanet(loc.pos)
 				if (captured) {

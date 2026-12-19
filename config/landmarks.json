@@ -1,8 +1,167 @@
 {
 	"landmarks": [
 		{
+			"id": "moscow",
+			"name": "Moscow (Kremlin)",
+			"nameRu": "Москва (Кремль)",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 55.7525,
+			"lon": 37.6231,
+			"kind": "kremlin",
+			"cityStyle": "europe",
+			"cityRadius": 34
+		},
+		{
+			"id": "izhevsk",
+			"name": "Izhevsk",
+			"nameRu": "Ижевск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 56.8527,
+			"lon": 53.2115,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 28
+		},
+		{
+			"id": "spb",
+			"name": "Saint Petersburg",
+			"nameRu": "Санкт-Петербург",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 59.9311,
+			"lon": 30.3609,
+			"kind": "clock_tower",
+			"cityStyle": "europe",
+			"cityRadius": 30
+		},
+		{
+			"id": "kazan",
+			"name": "Kazan",
+			"nameRu": "Казань",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 55.7961,
+			"lon": 49.1064,
+			"kind": "kremlin",
+			"cityStyle": "europe",
+			"cityRadius": 28
+		},
+		{
+			"id": "sochi",
+			"name": "Sochi",
+			"nameRu": "Сочи",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 43.5855,
+			"lon": 39.7231,
+			"kind": "town_fountain",
+			"cityStyle": "tropical",
+			"cityRadius": 26
+		},
+		{
+			"id": "ekaterinburg",
+			"name": "Yekaterinburg",
+			"nameRu": "Екатеринбург",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 56.8389,
+			"lon": 60.6057,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 28
+		},
+		{
+			"id": "novosibirsk",
+			"name": "Novosibirsk",
+			"nameRu": "Новосибирск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 55.0084,
+			"lon": 82.9357,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 28
+		},
+		{
+			"id": "irkutsk",
+			"name": "Irkutsk (Lake Baikal)",
+			"nameRu": "Иркутск (Байкал)",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 52.2869,
+			"lon": 104.305,
+			"kind": "town_fountain",
+			"cityStyle": "village",
+			"cityRadius": 24
+		},
+		{
+			"id": "vladivostok",
+			"name": "Vladivostok",
+			"nameRu": "Владивосток",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 43.1155,
+			"lon": 131.8855,
+			"kind": "clock_tower",
+			"cityStyle": "metro",
+			"cityRadius": 26
+		},
+		{
+			"id": "batumi",
+			"name": "Batumi (Georgia)",
+			"nameRu": "Батуми (Грузия)",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 41.6168,
+			"lon": 41.6367,
+			"kind": "clock_tower",
+			"cityStyle": "tropical",
+			"cityRadius": 26
+		},
+		{
+			"id": "tbilisi",
+			"name": "Tbilisi",
+			"nameRu": "Тбилиси",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 41.7151,
+			"lon": 44.8271,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 26
+		},
+		{
+			"id": "minsk",
+			"name": "Minsk",
+			"nameRu": "Минск",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 53.9006,
+			"lon": 27.559,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 26
+		},
+		{
+			"id": "almaty",
+			"name": "Almaty",
+			"nameRu": "Алматы",
+			"region": "russia",
+			"planetId": "earth",
+			"lat": 43.222,
+			"lon": 76.8512,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 26
+		},
+
+		{
 			"id": "paris",
 			"name": "Paris (Eiffel Tower)",
+			"nameRu": "Париж (Эйфелева башня)",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 48.8584,
 			"lon": 2.2945,
@@ -13,6 +172,8 @@
 		{
 			"id": "madrid",
 			"name": "Madrid (Puerta de Alcala)",
+			"nameRu": "Мадрид",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 40.4168,
 			"lon": -3.7038,
@@ -21,8 +182,34 @@
 			"cityRadius": 30
 		},
 		{
+			"id": "gijon",
+			"name": "Gijon (Spain)",
+			"nameRu": "Хихон (Испания)",
+			"region": "europe",
+			"planetId": "earth",
+			"lat": 43.5322,
+			"lon": -5.6611,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 26
+		},
+		{
+			"id": "barcelona",
+			"name": "Barcelona",
+			"nameRu": "Барселона",
+			"region": "europe",
+			"planetId": "earth",
+			"lat": 41.3851,
+			"lon": 2.1734,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 28
+		},
+		{
 			"id": "london",
 			"name": "London (Big Ben)",
+			"nameRu": "Лондон (Биг-Бен)",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 51.5007,
 			"lon": -0.1246,
@@ -33,6 +220,8 @@
 		{
 			"id": "rome",
 			"name": "Rome (Colosseum)",
+			"nameRu": "Рим (Колизей)",
+			"region": "europe",
 			"planetId": "earth",
 			"lat": 41.8902,
 			"lon": 12.4922,
@@ -41,28 +230,35 @@
 			"cityRadius": 30
 		},
 		{
-			"id": "moscow",
-			"name": "Moscow (Kremlin & St. Basil)",
+			"id": "berlin",
+			"name": "Berlin",
+			"nameRu": "Берлин",
+			"region": "europe",
 			"planetId": "earth",
-			"lat": 55.7525,
-			"lon": 37.6231,
-			"kind": "kremlin",
+			"lat": 52.52,
+			"lon": 13.405,
+			"kind": "triumph_arch",
 			"cityStyle": "europe",
-			"cityRadius": 32
+			"cityRadius": 28
 		},
 		{
-			"id": "giza",
-			"name": "Giza & Cairo (Great Pyramid)",
+			"id": "istanbul",
+			"name": "Istanbul",
+			"nameRu": "Стамбул",
+			"region": "europe",
 			"planetId": "earth",
-			"lat": 29.9792,
-			"lon": 31.1342,
-			"kind": "pyramid",
-			"cityStyle": "desert",
-			"cityRadius": 30
+			"lat": 41.0082,
+			"lon": 28.9784,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 28
 		},
+
 		{
 			"id": "newyork",
 			"name": "New York (Statue of Liberty)",
+			"nameRu": "Нью-Йорк (Статуя Свободы)",
+			"region": "americas",
 			"planetId": "earth",
 			"lat": 40.6892,
 			"lon": -74.0445,
@@ -71,8 +267,34 @@
 			"cityRadius": 34
 		},
 		{
+			"id": "losangeles",
+			"name": "Los Angeles",
+			"nameRu": "Лос-Анджелес",
+			"region": "americas",
+			"planetId": "earth",
+			"lat": 34.0522,
+			"lon": -118.2437,
+			"kind": "town_fountain",
+			"cityStyle": "metro",
+			"cityRadius": 28
+		},
+		{
+			"id": "mexico",
+			"name": "Mexico City",
+			"nameRu": "Мехико",
+			"region": "americas",
+			"planetId": "earth",
+			"lat": 19.4326,
+			"lon": -99.1332,
+			"kind": "pyramid",
+			"cityStyle": "tropical",
+			"cityRadius": 28
+		},
+		{
 			"id": "rio",
-			"name": "Rio de Janeiro (Christ the Redeemer)",
+			"name": "Rio de Janeiro (Christ)",
+			"nameRu": "Рио-де-Жанейро",
+			"region": "americas",
 			"planetId": "earth",
 			"lat": -22.9519,
 			"lon": -43.2105,
@@ -81,8 +303,23 @@
 			"cityRadius": 30
 		},
 		{
+			"id": "buenosaires",
+			"name": "Buenos Aires",
+			"nameRu": "Буэнос-Айрес",
+			"region": "americas",
+			"planetId": "earth",
+			"lat": -34.6037,
+			"lon": -58.3816,
+			"kind": "town_fountain",
+			"cityStyle": "europe",
+			"cityRadius": 28
+		},
+
+		{
 			"id": "tokyo",
 			"name": "Tokyo (Tokyo Tower)",
+			"nameRu": "Токио (Токийская башня)",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 35.6586,
 			"lon": 139.7454,
@@ -93,6 +330,8 @@
 		{
 			"id": "beijing",
 			"name": "Beijing (Temple Pagoda)",
+			"nameRu": "Пекин (Пагода)",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 39.9042,
 			"lon": 116.4074,
@@ -103,6 +342,8 @@
 		{
 			"id": "delhi",
 			"name": "New Delhi (India Gate)",
+			"nameRu": "Нью-Дели",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 28.6129,
 			"lon": 77.2295,
@@ -111,8 +352,34 @@
 			"cityRadius": 30
 		},
 		{
+			"id": "giza",
+			"name": "Giza & Cairo (Pyramid)",
+			"nameRu": "Каир и Пирамиды Гизы",
+			"region": "asia",
+			"planetId": "earth",
+			"lat": 29.9792,
+			"lon": 31.1342,
+			"kind": "pyramid",
+			"cityStyle": "desert",
+			"cityRadius": 30
+		},
+		{
+			"id": "dubai",
+			"name": "Dubai",
+			"nameRu": "Дубай",
+			"region": "asia",
+			"planetId": "earth",
+			"lat": 25.2048,
+			"lon": 55.2708,
+			"kind": "tokyo_tower",
+			"cityStyle": "metro",
+			"cityRadius": 28
+		},
+		{
 			"id": "sydney",
 			"name": "Sydney (Opera House)",
+			"nameRu": "Сидней (Опера)",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": -33.8568,
 			"lon": 151.2153,
@@ -123,14 +390,19 @@
 		{
 			"id": "everest",
 			"name": "Mount Everest",
+			"nameRu": "Гора Эверест",
+			"region": "asia",
 			"planetId": "earth",
 			"lat": 27.9881,
 			"lon": 86.925,
 			"kind": "summit_beacon"
 		},
+
 		{
 			"id": "moon_base",
 			"name": "Tranquility Base (Moon)",
+			"nameRu": "База Спокойствия (Луна)",
+			"region": "space",
 			"planetId": "moon",
 			"lat": 0,
 			"lon": 0,
@@ -139,6 +411,8 @@
 		{
 			"id": "mars_base",
 			"name": "Ares Outpost (Mars)",
+			"nameRu": "Аванпост Арес (Марс)",
+			"region": "space",
 			"planetId": "mars",
 			"lat": 0,
 			"lon": 0,
@@ -147,6 +421,8 @@
 		{
 			"id": "venus_base",
 			"name": "Venera Dome (Venus)",
+			"nameRu": "Купол Венера (Венера)",
+			"region": "space",
 			"planetId": "venus",
 			"lat": 0,
 			"lon": 0,
@@ -155,6 +431,8 @@
 		{
 			"id": "jupiter_station",
 			"name": "Cloud City Station (Jupiter)",
+			"nameRu": "Облачный Город (Юпитер)",
+			"region": "space",
 			"planetId": "jupiter",
 			"lat": 0,
 			"lon": 0,

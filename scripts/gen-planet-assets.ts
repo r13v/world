@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { deflateSync } from "node:zlib"
 
@@ -1095,6 +1095,182 @@ await writeFile(
 const iconPng = generatePackIcon()
 await writeFile(path.join(BP_DIR, "pack_icon.png"), iconPng)
 await writeFile(path.join(RP_DIR, "pack_icon.png"), iconPng)
+
+async function generateLangFiles(): Promise<void> {
+	const rawLandmarks = JSON.parse(
+		await readFile(path.join(ROOT, "config", "landmarks.json"), "utf8"),
+	) as { landmarks: { id: string; name: string; nameRu?: string }[] }
+	const rawCities = JSON.parse(
+		await readFile(path.join(ROOT, "config", "cities.json"), "utf8"),
+	) as { landmarks: { id: string; name: string; nameRu?: string }[] }
+	const allPlaces = [...rawLandmarks.landmarks, ...rawCities.landmarks]
+
+	const enLines = [
+		"entity.world:rocket.name=Orbital Rocket",
+		"entity.world:planet_earth.name=Earth",
+		"entity.world:planet_moon.name=Moon",
+		"entity.world:planet_mars.name=Mars",
+		"entity.world:planet_venus.name=Venus",
+		"entity.world:planet_jupiter.name=Jupiter",
+		"entity.world:lunar_walker.name=Lunar Walker",
+		"entity.world:mars_stalker.name=Martian Stalker",
+		"entity.world:venus_wisp.name=Venusian Wisp",
+		"action.interact.world_board_rocket=Board Rocket",
+		"item.world:rocket_placer.name=Deployable Rocket",
+		"item.world:flight_computer.name=Flight Computer",
+		"item.world:space_helmet.name=Space Suit Helmet",
+		"item.world:space_remote.name=Space Navigation Remote",
+		"item.world:titanium_ingot.name=Lunar Titanium Ingot",
+		"item.world:mars_crystal.name=Martian Crimson Crystal",
+		"item.world:sulfur_crystal.name=Venusian Sulfur Crystal",
+		"tile.world:lunar_titanium_ore.name=Lunar Titanium Ore",
+		"tile.world:mars_crimson_ore.name=Martian Crimson Ore",
+		"tile.world:venus_sulfur_ore.name=Venusian Sulfur Ore",
+		"world.planet.earth=Earth",
+		"world.planet.moon=Moon",
+		"world.planet.mars=Mars",
+		"world.planet.venus=Venus",
+		"world.planet.jupiter=Jupiter",
+		"world.planet.orbit=Orbit (Space View)",
+		"world.ui.title=Space Navigation Remote",
+		"world.ui.btn.planets=Planets & Space",
+		"world.ui.btn.cities=Cities & Landmarks",
+		"world.ui.btn.friends=Teleport to Friend",
+		"world.ui.btn.rocket=Rocket & Space Kit",
+		"world.ui.btn.coords=Land by (lat, lon)",
+		"world.ui.btn.mode=Switch Creative / Survival",
+		"world.ui.btn.status=Explorer Status",
+		"world.ui.btn.back=< Back",
+		"world.ui.planets.title=Choose Planet",
+		"world.ui.planets.body=Select a planet to travel to:",
+		"world.ui.rocket.title=Rocket Launch Control",
+		"world.ui.rocket.body=Choose destination planet for liftoff (nearby friends fly together!):",
+		"world.ui.regions.title=Cities & Landmarks",
+		"world.ui.regions.body=Choose a region:",
+		"world.ui.region.russia=Russia & Neighbors",
+		"world.ui.region.europe=Europe",
+		"world.ui.region.americas=Americas",
+		"world.ui.region.asia=Asia, Africa & Oceania",
+		"world.ui.region.space=Space Outposts",
+		"world.ui.friends.title=Teleport to Friend",
+		"world.ui.friends.body=Pick an online player to join:",
+		"world.ui.friends.none=No other players online right now.",
+		"world.ui.kit.title=Rocket & Space Kit",
+		"world.ui.kit.body=Build a launchpad (Iron Block + 4 Redstone Blocks) or use quick actions:",
+		"world.ui.kit.deploy=Deploy Rocket Here",
+		"world.ui.kit.launch=Launch Boarded Rocket",
+		"world.ui.kit.grant=Grant Full Space Kit",
+		"world.ui.coords.title=Land by Coordinates",
+		"world.ui.coords.planet=Target Planet",
+		"world.ui.coords.lat=Latitude (-90 to 90)",
+		"world.ui.coords.lon=Longitude (-180 to 180)",
+		"world.ui.status.title=Explorer Status",
+		"world.msg.welcome=Welcome! Use your Space Navigation Remote to explore Earth, cities, and planets!",
+		"world.msg.launchpad_built=Launchpad activated! Rocket assembled — board it to choose your planet!",
+		"world.msg.rocket_deployed=Rocket deployed! Board it and use Flight Computer, Remote, or /world:launch.",
+		"world.msg.board_first=Board a rocket first (place one or build a launchpad: Iron Block + 4 Redstone Blocks).",
+		"world.msg.countdown=Liftoff to %1 in %2...",
+		"world.msg.liftoff=IGNITION! Launching to %1!",
+		"world.msg.discovered_planet=%1 discovered %2!",
+		"world.msg.discovered_city=Welcome to %1!",
+		"world.msg.kit_granted=Granted Space Kit: Rocket, Flight Computer, Space Helmet, Navigation Remote.",
+		"world.msg.mode_creative=Game mode switched to Creative.",
+		"world.msg.mode_survival=Game mode switched to Survival.",
+		"world.msg.no_oxygen=WARNING: No oxygen — equip Space Suit Helmet!",
+		"world.msg.busy=Close chat or current menu first to open Space Navigation Remote.",
+		"world.msg.friend_tp=Teleported to %1!",
+		"world.sign.footer=--- Earth ---",
+	]
+
+	const ruLines = [
+		"entity.world:rocket.name=Космическая ракета",
+		"entity.world:planet_earth.name=Земля",
+		"entity.world:planet_moon.name=Луна",
+		"entity.world:planet_mars.name=Марс",
+		"entity.world:planet_venus.name=Венера",
+		"entity.world:planet_jupiter.name=Юпитер",
+		"entity.world:lunar_walker.name=Лунный страж",
+		"entity.world:mars_stalker.name=Марсианский охотник",
+		"entity.world:venus_wisp.name=Венерианский дух",
+		"action.interact.world_board_rocket=Сесть в ракету",
+		"item.world:rocket_placer.name=Космическая ракета",
+		"item.world:flight_computer.name=Бортовой компьютер",
+		"item.world:space_helmet.name=Космический шлем",
+		"item.world:space_remote.name=Пульт навигации",
+		"item.world:titanium_ingot.name=Лунный титановый слиток",
+		"item.world:mars_crystal.name=Марсианский кристалл",
+		"item.world:sulfur_crystal.name=Венерианский кристалл серы",
+		"tile.world:lunar_titanium_ore.name=Лунная титановая руда",
+		"tile.world:mars_crimson_ore.name=Марсианская багровая руда",
+		"tile.world:venus_sulfur_ore.name=Венерианская серная руда",
+		"world.planet.earth=Земля",
+		"world.planet.moon=Луна",
+		"world.planet.mars=Марс",
+		"world.planet.venus=Венера",
+		"world.planet.jupiter=Юпитер",
+		"world.planet.orbit=Орбита (вид на планеты)",
+		"world.ui.title=Пульт навигации",
+		"world.ui.btn.planets=Планеты и Космос",
+		"world.ui.btn.cities=Города и Достопримечательности",
+		"world.ui.btn.friends=Телепорт к другу",
+		"world.ui.btn.rocket=Ракета и Набор космонавта",
+		"world.ui.btn.coords=Посадка по координатам",
+		"world.ui.btn.mode=Сменить режим (Творческий / Выживание)",
+		"world.ui.btn.status=Статус исследователя",
+		"world.ui.btn.back=< Назад",
+		"world.ui.planets.title=Выбор планеты",
+		"world.ui.planets.body=Куда отправимся?",
+		"world.ui.rocket.title=Запуск ракеты",
+		"world.ui.rocket.body=Выбери планету для полёта (друзья рядом полетят вместе с тобой!):",
+		"world.ui.regions.title=Города и Достопримечательности",
+		"world.ui.regions.body=Выбери регион:",
+		"world.ui.region.russia=Россия и соседи",
+		"world.ui.region.europe=Европа",
+		"world.ui.region.americas=Америка",
+		"world.ui.region.asia=Азия, Африка и Океания",
+		"world.ui.region.space=Космические базы",
+		"world.ui.friends.title=Телепорт к другу",
+		"world.ui.friends.body=Выбери игрока онлайн:",
+		"world.ui.friends.none=Сейчас рядом нет других игроков онлайн.",
+		"world.ui.kit.title=Ракета и Набор космонавта",
+		"world.ui.kit.body=Построй стартовую площадку (Железный блок + 4 блока редстоуна крестом и нажми на центр) или выбери действие:",
+		"world.ui.kit.deploy=Поставить ракету рядом",
+		"world.ui.kit.launch=Запустить ракету",
+		"world.ui.kit.grant=Выдать полный набор космонавта",
+		"world.ui.coords.title=Посадка по координатам",
+		"world.ui.coords.planet=Планета",
+		"world.ui.coords.lat=Широта (-90..90)",
+		"world.ui.coords.lon=Долгота (-180..180)",
+		"world.ui.status.title=Статус исследователя",
+		"world.msg.welcome=Добро пожаловать! Нажми Пультом навигации, чтобы летать по городам и планетам!",
+		"world.msg.launchpad_built=Стартовая площадка активирована! Ракета собрана — садись и выбирай планету!",
+		"world.msg.rocket_deployed=Ракета установлена! Садись в неё и нажми Бортовой компьютер или Пульт.",
+		"world.msg.board_first=Сначала сядь в ракету (поставь из инвентаря или построй площадку: Железный блок + 4 блока редстоуна).",
+		"world.msg.countdown=Пуск на %1 через %2...",
+		"world.msg.liftoff=ПУСК! Летим на %1!",
+		"world.msg.discovered_planet=%1 открыл планету: %2!",
+		"world.msg.discovered_city=Добро пожаловать в: %1!",
+		"world.msg.kit_granted=Выдан набор космонавта: Ракета, Бортовой компьютер, Шлем, Пульт.",
+		"world.msg.mode_creative=Режим игры: Творческий.",
+		"world.msg.mode_survival=Режим игры: Выживание.",
+		"world.msg.no_oxygen=ВНИМАНИЕ: Нет кислорода — надень Космический шлем!",
+		"world.msg.busy=Сначала закрой чат или текущее меню, чтобы открыть Пульт.",
+		"world.msg.friend_tp=Телепорт к игроку %1!",
+		"world.sign.footer=--- Земля ---",
+	]
+
+	for (const p of allPlaces) {
+		enLines.push(`world.place.${p.id}=${p.name}`)
+		ruLines.push(`world.place.${p.id}=${p.nameRu ?? p.name}`)
+	}
+
+	const textsDir = path.join(RP_DIR, "texts")
+	await mkdir(textsDir, { recursive: true })
+	await writeFile(path.join(textsDir, "en_US.lang"), `${enLines.join("\n")}\n`)
+	await writeFile(path.join(textsDir, "ru_RU.lang"), `${ruLines.join("\n")}\n`)
+}
+
+await generateLangFiles()
 
 console.log(`Generated planet, rocket, and 3 mob models in ${MODELS_DIR}`)
 console.log(

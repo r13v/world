@@ -67,7 +67,32 @@ describe("PlanetRegistry validation", () => {
 })
 
 describe("ECS rocket launch, transitions, and planetary physics", () => {
-	it("accelerates rocket launch through atmosphereTopY into Orbit and stops thrust at ceiling", () => {
+	it("does NOT teleport flying players into Orbit passively when ascending above atmosphereTopY", () => {
+		const registry = new PlanetRegistry(REAL_CONFIG)
+		const effects: EngineEffect[] = []
+		const ecs = new EcsWorld()
+		ecs.addSystem(createTransitionSystem(registry, effects))
+
+		const player = ecs.createEntity()
+		ecs.set(player, Location, {
+			dimensionId: "minecraft:overworld",
+			pos: { x: 100, y: 350, z: -40 },
+		})
+		ecs.set(player, BodyState, {
+			mode: "surface",
+			planetId: "earth",
+			lastGeo: { lat: 40.4, lon: -3.7 },
+			transitionCooldownSeconds: 0,
+		})
+
+		ecs.tick(0.1)
+		assert.equal(
+			effects.some((e) => e.kind === "teleport"),
+			false,
+		)
+	})
+
+	it("launches rocket directly to chosen destination planet (e.g. Mars) without forcing Orbit", () => {
 		const registry = new PlanetRegistry(REAL_CONFIG)
 		const effects: EngineEffect[] = []
 		const ecs = new EcsWorld()
@@ -77,30 +102,32 @@ describe("ECS rocket launch, transitions, and planetary physics", () => {
 		const player = ecs.createEntity()
 		const loc = {
 			dimensionId: "minecraft:overworld",
-			pos: { x: 100, y: 295, z: -40 },
+			pos: { x: 100, y: 100, z: -40 },
 		}
 		ecs.set(player, Location, loc)
 		ecs.set(player, BodyState, {
 			mode: "surface",
 			planetId: "earth",
-			lastGeo: { lat: 35.5, lon: 139.5 },
+			lastGeo: { lat: 55.75, lon: 37.62 },
 			transitionCooldownSeconds: 0,
 		})
 		ecs.set(player, Vehicle, {
 			ridingRocket: true,
 			launching: true,
 			thrustSpeed: 0,
+			targetPlanetId: "mars",
+			launchCeilingY: 112,
 		})
 
-		let enteredOrbit = false
+		let landedOnMars = false
 		let thrustOnTransitionTick = false
 		for (let i = 0; i < 20; i += 1) {
 			effects.length = 0
 			ecs.tick(0.1)
 			const thrust = effects.find((e) => e.kind === "rocket-thrust")
 			const tp = effects.find((e) => e.kind === "teleport")
-			if (tp && tp.kind === "teleport" && tp.dimensionId === "world:orbit") {
-				enteredOrbit = true
+			if (tp && tp.kind === "teleport" && tp.dimensionId === "world:mars") {
+				landedOnMars = true
 				thrustOnTransitionTick = thrust !== undefined
 				break
 			}
@@ -109,10 +136,10 @@ describe("ECS rocket launch, transitions, and planetary physics", () => {
 			}
 		}
 
-		assert.equal(enteredOrbit, true)
+		assert.equal(landedOnMars, true)
 		assert.equal(thrustOnTransitionTick, false)
 		assert.equal(ecs.get(player, Vehicle)?.launching, false)
-		assert.equal(ecs.get(player, Vehicle)?.thrustSpeed, 0)
+		assert.equal(ecs.get(player, Vehicle)?.targetPlanetId, null)
 	})
 
 	it("cancels rocket launch immediately if player dismounts", () => {
@@ -130,11 +157,14 @@ describe("ECS rocket launch, transitions, and planetary physics", () => {
 			ridingRocket: false,
 			launching: true,
 			thrustSpeed: 2.0,
+			targetPlanetId: "moon",
+			launchCeilingY: 150,
 		})
 
 		ecs.tick(0.1)
 		assert.equal(ecs.get(player, Vehicle)?.launching, false)
 		assert.equal(ecs.get(player, Vehicle)?.thrustSpeed, 0)
+		assert.equal(ecs.get(player, Vehicle)?.targetPlanetId, null)
 		assert.equal(
 			effects.some((e) => e.kind === "rocket-thrust"),
 			false,

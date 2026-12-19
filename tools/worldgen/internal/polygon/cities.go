@@ -79,9 +79,13 @@ func stampCityInChunk(c *chunk.Chunk, cx, cz int, lm placedLandmark, b blockPale
 
 	set := makeChunkSetter(c, cx, cz)
 	groundY := lm.groundY
+	isVillage := lm.cityStyle == "village"
 	roadBlock := b.stoneBricks
 	plazaBlock := b.andesite
-	if lm.cityStyle == "desert" {
+	if isVillage {
+		roadBlock = b.dirtPath
+		plazaBlock = b.cobblestone
+	} else if lm.cityStyle == "desert" {
 		roadBlock = b.sandstone
 		plazaBlock = b.sand
 	}
@@ -121,16 +125,25 @@ func stampCityInChunk(c *chunk.Chunk, cx, cz int, lm placedLandmark, b blockPale
 			if (absInt(dx) == 3 && absInt(dz) >= 12 && absInt(dz)%7 == 0) ||
 				(absInt(dz) == 3 && absInt(dx) >= 12 && absInt(dx)%7 == 0) {
 				if dist < float64(r-2) {
-					set(wx, groundY+1, wz, b.stoneBricks)
-					set(wx, groundY+2, wz, b.stoneBricks)
-					set(wx, groundY+3, wz, b.stoneBricks)
-					set(wx, groundY+4, wz, b.seaLantern)
+					if isVillage {
+						set(wx, groundY+1, wz, b.oakFence)
+						set(wx, groundY+2, wz, b.oakFence)
+						set(wx, groundY+3, wz, b.torch)
+					} else {
+						set(wx, groundY+1, wz, b.stoneBricks)
+						set(wx, groundY+2, wz, b.stoneBricks)
+						set(wx, groundY+3, wz, b.stoneBricks)
+						set(wx, groundY+4, wz, b.seaLantern)
+					}
 				}
 			}
 		}
 	}
 
-	// 2. Procedural buildings & park trees on dense city plots outside roads & central monument.
+	// Sign pedestal at (lm.x, groundY+1, lm.z+5) for Script API city nameplate sign.
+	set(lm.x, groundY+1, lm.z+5, b.stoneBricks)
+
+	// 2. Procedural buildings, village wheat farms & park trees on dense city plots.
 	const plotStep = 7
 	maxGrid := r / plotStep
 	for gx := -maxGrid; gx <= maxGrid; gx++ {
@@ -155,10 +168,27 @@ func stampCityInChunk(c *chunk.Chunk, cx, cz int, lm placedLandmark, b blockPale
 			}
 
 			h := cityPlotHash(lm.x+gx*17, lm.z+gz*31)
-			if h%6 == 0 {
+			if isVillage && h%5 == 1 {
+				buildVillageFarm(set, px, pz, groundY, b)
+			} else if h%6 == 0 {
 				buildCityTree(set, px, pz, groundY, b)
 			} else {
 				buildCityHouse(set, px, pz, groundY, lm.cityStyle, h, dist, b)
+			}
+		}
+	}
+}
+
+func buildVillageFarm(set blockSetter, cx, cz int, groundY int16, b blockPalette) {
+	for dx := -2; dx <= 2; dx++ {
+		for dz := -2; dz <= 2; dz++ {
+			if absInt(dx) == 2 || absInt(dz) == 2 {
+				set(cx+dx, groundY, cz+dz, b.oakLog)
+			} else if dx == 0 && dz == 0 {
+				set(cx, groundY, cz, b.water)
+			} else {
+				set(cx+dx, groundY, cz+dz, b.farmland)
+				set(cx+dx, groundY+1, cz+dz, b.wheat)
 			}
 		}
 	}
@@ -216,6 +246,14 @@ func buildCityHouse(
 	var height int
 
 	switch style {
+	case "village":
+		wallRID = b.oakPlanks
+		trimRID = b.oakLog
+		roofRID = b.cobblestone
+		if (h & 1) == 1 {
+			roofRID = b.oakPlanks
+		}
+		height = 3 + (h % 2)
 	case "metro":
 		walls := []uint32{b.whiteConc, b.grayConc, b.cyanConc, b.stoneBricks}
 		wallRID = walls[h%len(walls)]
@@ -290,7 +328,7 @@ func buildCityHouse(
 
 	// Roof
 	roofBase := groundY + int16(height+1)
-	if style == "europe" || style == "tropical" {
+	if style == "europe" || style == "tropical" || style == "village" {
 		// Pitched stepped roof
 		steps := min(halfW, halfD)
 		for step := 0; step <= steps; step++ {
