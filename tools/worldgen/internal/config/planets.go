@@ -67,6 +67,35 @@ type PlanetsConfig struct {
 	Planets []PlanetDefinition   `json:"planets"`
 }
 
+// LandmarkDefinition describes a named world landmark at real geographic coordinates.
+type LandmarkDefinition struct {
+	ID       string  `json:"id"`
+	Name     string  `json:"name"`
+	PlanetID string  `json:"planetId"`
+	Lat      float64 `json:"lat"`
+	Lon      float64 `json:"lon"`
+	Kind     string  `json:"kind"`
+}
+
+// LandmarksConfig mirrors config/landmarks.json.
+type LandmarksConfig struct {
+	Landmarks []LandmarkDefinition `json:"landmarks"`
+}
+
+// LoadLandmarks reads a landmarks.json file.
+func LoadLandmarks(path string) ([]LandmarkDefinition, error) {
+	//nolint:gosec // Config path is an explicit CLI/caller argument.
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read landmarks config %s: %w", path, err)
+	}
+	var cfg LandmarksConfig
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return nil, fmt.Errorf("parse landmarks config %s: %w", path, err)
+	}
+	return cfg.Landmarks, nil
+}
+
 // Load reads and validates a planets.json file.
 func Load(path string) (*PlanetsConfig, error) {
 	//nolint:gosec // Config path is an explicit CLI/caller argument.

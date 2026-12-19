@@ -273,25 +273,6 @@ function sampleEarthRgb(lat: number, lon: number): [number, number, number] {
 	return [r, g, b]
 }
 
-function generateEarthTexture(): Buffer {
-	const rgba = new Uint8Array(TEX_WIDTH * TEX_HEIGHT * 4)
-
-	for (let y = 0; y < TEX_HEIGHT; y += 1) {
-		const lat = 90 - ((y + 0.5) / TEX_HEIGHT) * 180
-		for (let x = 0; x < TEX_WIDTH; x += 1) {
-			const lon = ((x + 0.5) / TEX_WIDTH) * 360 - 180
-			const idx = (y * TEX_WIDTH + x) * 4
-			const [r, g, b] = sampleEarthRgb(lat, lon)
-			rgba[idx] = r
-			rgba[idx + 1] = g
-			rgba[idx + 2] = b
-			rgba[idx + 3] = 255
-		}
-	}
-
-	return encodeRgbaPng(TEX_WIDTH, TEX_HEIGHT, rgba)
-}
-
 interface Crater {
 	lat: number
 	lon: number
@@ -347,6 +328,141 @@ function generateMoonTexture(): Buffer {
 			rgba[idx] = clamped
 			rgba[idx + 1] = clamped
 			rgba[idx + 2] = Math.min(225, clamped + 4)
+			rgba[idx + 3] = 255
+		}
+	}
+
+	return encodeRgbaPng(TEX_WIDTH, TEX_HEIGHT, rgba)
+}
+
+const MARS_FEATURES: Crater[] = [
+	// Syrtis Major & Acidalia Planitia dark basaltic plains
+	{ lat: 10, lon: 68, r: 26, dark: 46 },
+	{ lat: 46, lon: -28, r: 34, dark: 38 },
+	{ lat: -22, lon: -25, r: 28, dark: 34 },
+	{ lat: -36, lon: 115, r: 24, dark: 32 },
+	{ lat: 24, lon: 145, r: 22, dark: 28 },
+	// Hellas Planitia impact basin & mid-scale craters
+	{ lat: -42, lon: 70, r: 20, dark: -24 },
+	{ lat: 18, lon: -134, r: 15, dark: -28 }, // Olympus Mons bright volcanic plateau
+	{ lat: -8, lon: 138, r: 11, dark: 24 },
+	{ lat: 32, lon: 12, r: 12, dark: 26 },
+	{ lat: -52, lon: -120, r: 14, dark: 22 },
+	{ lat: 4, lon: -165, r: 13, dark: 25 },
+	{ lat: -28, lon: 35, r: 10, dark: 24 },
+]
+
+function hash2d(ix: number, iy: number): number {
+	const h = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123
+	return h - Math.floor(h)
+}
+
+function valueNoise2d(x: number, y: number): number {
+	const ix = Math.floor(x)
+	const iy = Math.floor(y)
+	const fx = x - ix
+	const fy = y - iy
+	const ux = fx * fx * (3 - 2 * fx)
+	const uy = fy * fy * (3 - 2 * fy)
+	const a = hash2d(ix, iy)
+	const b = hash2d(ix + 1, iy)
+	const c = hash2d(ix, iy + 1)
+	const d = hash2d(ix + 1, iy + 1)
+	return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
+}
+
+function fbm2d(x: number, y: number): number {
+	let sum = 0
+	let amp = 0.5
+	let freq = 1
+	for (let i = 0; i < 4; i += 1) {
+		sum += amp * (valueNoise2d(x * freq, y * freq) * 2 - 1)
+		freq *= 2.05
+		amp *= 0.5
+	}
+	return sum
+}
+
+function generateMarsTexture(): Buffer {
+	const rgba = new Uint8Array(TEX_WIDTH * TEX_HEIGHT * 4)
+
+	for (let y = 0; y < TEX_HEIGHT; y += 1) {
+		const lat = 90 - ((y + 0.5) / TEX_HEIGHT) * 180
+		const phi = ((90 - lat) * Math.PI) / 180
+		for (let x = 0; x < TEX_WIDTH; x += 1) {
+			const lon = ((x + 0.5) / TEX_WIDTH) * 360 - 180
+			const theta = ((lon + 180) * Math.PI) / 180
+			// Periodic sampling in longitude so the 180/-180 seam is invisible
+			const nx = Math.cos(theta) * Math.sin(phi) * 3.4 + 10
+			const ny = Math.sin(theta) * Math.sin(phi) * 3.4 + lat * 0.055 + 20
+			const idx = (y * TEX_WIDTH + x) * 4
+
+			const capEdge = 80 + 4.5 * fbm2d(nx * 1.1, ny * 1.1)
+			if (Math.abs(lat) > capEdge) {
+				// Martian polar ice caps with dusty margin
+				const ice = Math.min(1, (Math.abs(lat) - capEdge) / 3.2)
+				rgba[idx] = Math.round(212 + ice * 32)
+				rgba[idx + 1] = Math.round(186 + ice * 54)
+				rgba[idx + 2] = Math.round(172 + ice * 66)
+				rgba[idx + 3] = 255
+				continue
+			}
+
+			const regolith = fbm2d(nx * 1.6, ny * 1.6) * 26
+
+			let darkShift = 0
+			for (const f of MARS_FEATURES) {
+				let dLon = lon - f.lon
+				if (dLon > 180) {
+					dLon -= 360
+				}
+				if (dLon < -180) {
+					dLon += 360
+				}
+				const warp = fbm2d(nx * 1.2 + f.lon * 0.1, ny * 1.2 + f.lat * 0.1) * 7.5
+				const dist = Math.hypot(dLon * 0.85, lat - f.lat) + warp
+				if (dist < f.r) {
+					const t = Math.max(0, dist) / f.r
+					darkShift += f.dark * (1 - t * t)
+				} else if (f.dark > 0 && dist < f.r * 1.15) {
+					darkShift -= 5
+				}
+			}
+
+			// Organic tapered Valles Marineris rift canyon
+			let canyon = 0
+			if (lon > -98 && lon < -40) {
+				const t = (lon + 98) / 58
+				const centerLat = -11.5 + 2.4 * Math.sin(t * Math.PI * 2.3)
+				const halfWidth = Math.sin(t * Math.PI) * 3.8 + 0.6
+				const dLat = Math.abs(lat - centerLat)
+				if (dLat < halfWidth) {
+					canyon = (1 - dLat / halfWidth) * 44
+				}
+			}
+
+			const r = Math.max(
+				84,
+				Math.min(234, Math.round(196 + regolith - darkShift - canyon)),
+			)
+			const g = Math.max(
+				42,
+				Math.min(
+					148,
+					Math.round(98 + regolith * 0.65 - darkShift * 0.72 - canyon * 0.65),
+				),
+			)
+			const b = Math.max(
+				28,
+				Math.min(
+					104,
+					Math.round(62 + regolith * 0.45 - darkShift * 0.55 - canyon * 0.45),
+				),
+			)
+
+			rgba[idx] = r
+			rgba[idx + 1] = g
+			rgba[idx + 2] = b
 			rgba[idx + 3] = 255
 		}
 	}
@@ -592,12 +708,12 @@ await mkdir(ITEM_TEXTURES_DIR, { recursive: true })
 await writeFile(MODEL_PATH, `${JSON.stringify(generateSphereGeo())}\n`)
 await writeFile(ROCKET_MODEL_PATH, `${JSON.stringify(generateRocketGeo())}\n`)
 await writeFile(
-	path.join(TEXTURES_DIR, "planet_earth.png"),
-	generateEarthTexture(),
-)
-await writeFile(
 	path.join(TEXTURES_DIR, "planet_moon.png"),
 	generateMoonTexture(),
+)
+await writeFile(
+	path.join(TEXTURES_DIR, "planet_mars.png"),
+	generateMarsTexture(),
 )
 await writeFile(path.join(TEXTURES_DIR, "rocket.png"), generateRocketTexture())
 

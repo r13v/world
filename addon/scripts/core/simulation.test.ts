@@ -28,11 +28,13 @@ const REAL_CONFIG = JSON.parse(
 ) as PlanetsConfig
 
 describe("PlanetRegistry validation", () => {
-	it("loads real config/planets.json without error", () => {
+	it("loads real config/planets.json with Earth, Moon, and Mars without error", () => {
 		const registry = new PlanetRegistry(REAL_CONFIG)
-		assert.equal(registry.all().length, 2)
+		assert.equal(registry.all().length, 3)
 		assert.equal(registry.getById("earth")?.dimensionId, "minecraft:overworld")
 		assert.equal(registry.getById("moon")?.dimensionId, "world:moon")
+		assert.equal(registry.getById("mars")?.dimensionId, "world:mars")
+		assert.equal(registry.getById("mars")?.fogId, "world:mars_fog")
 	})
 
 	it("rejects invalid captureRadius <= radius", () => {
@@ -245,7 +247,45 @@ describe("ECS rocket launch, transitions, and planetary physics", () => {
 			pos: { x: 0, y: 70, z: 0 },
 		})
 		ecs.tick(0.1)
-		assert.ok(effects.some((e) => e.kind === "set-orbit-fog" && !e.enabled))
+		assert.ok(effects.some((e) => e.kind === "set-fog" && e.fogId === null))
+	})
+
+	it("applies Mars dusty fog and 0.38g gravity on Mars landing", () => {
+		const registry = new PlanetRegistry(REAL_CONFIG)
+		const effects: EngineEffect[] = []
+		const ecs = new EcsWorld()
+		ecs.addSystem(createTransitionSystem(registry, effects))
+		ecs.addSystem(createPhysicsSystem(registry, effects))
+
+		const player = ecs.createEntity()
+		ecs.set(player, Location, {
+			dimensionId: "world:orbit",
+			pos: { x: 0, y: 65, z: 0 },
+		})
+		ecs.set(player, BodyState, {
+			mode: "orbit",
+			planetId: null,
+			lastGeo: { lat: 0, lon: 0 },
+			transitionCooldownSeconds: 0,
+		})
+		ecs.set(player, FlightIntent, { targetPlanetId: "mars" })
+
+		ecs.tick(0.1)
+		assert.ok(
+			effects.some((e) => e.kind === "set-fog" && e.fogId === "world:mars_fog"),
+		)
+
+		effects.length = 0
+		ecs.set(player, Location, {
+			dimensionId: "world:mars",
+			pos: { x: 0, y: 104, z: 0 },
+		})
+		ecs.tick(0.1)
+		assert.ok(
+			effects.some(
+				(e) => e.kind === "apply-gravity" && e.gravityScale === 0.38,
+			),
+		)
 	})
 
 	it("fails fast when FlightIntent names an unknown planet", () => {

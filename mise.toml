@@ -87,10 +87,10 @@ description = "Generate self-contained dist/worlds/spike-1c.mcworld with embedde
 depends = ["addon:build"]
 run = "(cd tools/worldgen && go run ./cmd/worldgen -mode spike -out ../../dist/worlds/spike-1c.mcworld -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
 
-[tasks."worldgen:polygon"]
-description = "Generate M3 Japan+Moon mini-polygon .mcworld from real AWS Terrarium DEM tiles + preview PNG"
+[tasks."worldgen:earth"]
+description = "Generate Full Earth (2048x1024, 7 landmarks) + Moon + Mars .mcworld + preview PNG + real Earth orbit texture"
 depends = ["addon:build"]
-run = "(cd tools/worldgen && go run ./cmd/worldgen -mode polygon -config ../../config/planets.json -dem-cache ../../data/raw/terrarium -out ../../dist/worlds/polygon-japan-moon.mcworld -preview ../../dist/worlds/polygon-preview.png -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
+run = "(cd tools/worldgen && go run ./cmd/worldgen -mode earth -config ../../config/planets.json -landmarks ../../config/landmarks.json -dem-cache ../../data/raw/terrarium -dem-zoom 3 -out ../../dist/worlds/earth-moon-mars.mcworld -preview ../../dist/worlds/earth-preview.png -earth-texture ../../addon/packs/RP/textures/entity/planet_earth.png -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
 
 [tasks.verify]
 description = "Run full project verification (linters + Go tests + addon build + mct validate)"

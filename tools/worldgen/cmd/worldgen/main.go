@@ -15,12 +15,14 @@ import (
 )
 
 func main() {
-	mode := flag.String("mode", "polygon", "generation mode: polygon | spike")
+	mode := flag.String("mode", "earth", "generation mode: earth | spike")
 	configPath := flag.String("config", "config/planets.json", "path to shared planets.json")
+	landmarksPath := flag.String("landmarks", "config/landmarks.json", "path to shared landmarks.json")
 	demCache := flag.String("dem-cache", "data/raw/terrarium", "local cache directory for AWS Terrarium DEM tiles")
-	demZoom := flag.Int("dem-zoom", 9, "Terrarium tile zoom level (0..15)")
-	outZip := flag.String("out", "dist/worlds/polygon-japan-moon.mcworld", "output .mcworld archive path")
+	demZoom := flag.Int("dem-zoom", 3, "Terrarium tile zoom level (0..15; 3 covers global 2048px)")
+	outZip := flag.String("out", "dist/worlds/earth-moon-mars.mcworld", "output .mcworld archive path")
 	previewPNG := flag.String("preview", "", "optional top-down terrain preview PNG path")
+	earthTexPNG := flag.String("earth-texture", "", "optional 512x256 equirectangular Earth texture PNG path for Orbit sphere")
 	worldDir := flag.String("dir", "", "optional uncompressed world directory (defaults to temporary directory)")
 	worldName := flag.String("name", "", "display name written to level.dat")
 	bpDir := flag.String("bp", "", "optional built Behavior Pack directory to embed into the world")
@@ -28,16 +30,16 @@ func main() {
 	attachPacks := flag.Bool("attach-packs", true, "write world_behavior_packs.json and world_resource_packs.json")
 	flag.Parse()
 
-	if err := run(*mode, *configPath, *demCache, *demZoom, *worldName, *worldDir, *outZip, *previewPNG, *bpDir, *rpDir, *attachPacks); err != nil {
+	if err := run(*mode, *configPath, *landmarksPath, *demCache, *demZoom, *worldName, *worldDir, *outZip, *previewPNG, *earthTexPNG, *bpDir, *rpDir, *attachPacks); err != nil {
 		fmt.Fprintf(os.Stderr, "worldgen: %v\n", err)
 		os.Exit(1)
 	}
 }
 
 func run(
-	mode, configPath, demCache string,
+	mode, configPath, landmarksPath, demCache string,
 	demZoom int,
-	worldName, worldDir, outZip, previewPNG, bpDir, rpDir string,
+	worldName, worldDir, outZip, previewPNG, earthTexPNG, bpDir, rpDir string,
 	attachPacks bool,
 ) error {
 	targetDir := worldDir
@@ -63,7 +65,7 @@ func run(
 		if err != nil {
 			return err
 		}
-	case "polygon":
+	case "earth", "polygon":
 		cfg, err := config.Load(configPath)
 		if err != nil {
 			return err
@@ -71,6 +73,13 @@ func run(
 		earth, err := cfg.PlanetByID("earth")
 		if err != nil {
 			return err
+		}
+		var landmarks []config.LandmarkDefinition
+		if landmarksPath != "" {
+			landmarks, err = config.LoadLandmarks(landmarksPath)
+			if err != nil {
+				return err
+			}
 		}
 		sampler, err := dem.NewTerrariumSampler(
 			context.Background(),
@@ -89,16 +98,18 @@ func run(
 			WorldDir:        targetDir,
 			OutputZip:       outZip,
 			PreviewPNG:      previewPNG,
+			EarthTexturePNG: earthTexPNG,
 			BehaviorPackDir: bpDir,
 			ResourcePackDir: rpDir,
 			Config:          cfg,
+			Landmarks:       landmarks,
 			EarthDEM:        sampler,
 		})
 		if err != nil {
 			return err
 		}
 	default:
-		return fmt.Errorf("unknown mode %q (expected polygon or spike)", mode)
+		return fmt.Errorf("unknown mode %q (expected earth or spike)", mode)
 	}
 
 	if outZip != "" {
@@ -106,6 +117,9 @@ func run(
 	}
 	if previewPNG != "" {
 		fmt.Printf("Generated preview %s\n", previewPNG)
+	}
+	if earthTexPNG != "" {
+		fmt.Printf("Exported real Earth orbit texture %s\n", earthTexPNG)
 	}
 	return nil
 }

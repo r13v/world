@@ -1,0 +1,84 @@
+{
+	"landmarks": [
+		{
+			"id": "paris",
+			"name": "Paris (Eiffel Tower)",
+			"planetId": "earth",
+			"lat": 48.8584,
+			"lon": 2.2945,
+			"kind": "eiffel_tower"
+		},
+		{
+			"id": "giza",
+			"name": "Giza (Great Pyramid)",
+			"planetId": "earth",
+			"lat": 29.9792,
+			"lon": 31.1342,
+			"kind": "pyramid"
+		},
+		{
+			"id": "newyork",
+			"name": "New York (Statue of Liberty)",
+			"planetId": "earth",
+			"lat": 40.6892,
+			"lon": -74.0445,
+			"kind": "statue_of_liberty"
+		},
+		{
+			"id": "tokyo",
+			"name": "Tokyo (Tokyo Tower)",
+			"planetId": "earth",
+			"lat": 35.6586,
+			"lon": 139.7454,
+			"kind": "tokyo_tower"
+		},
+		{
+			"id": "rio",
+			"name": "Rio de Janeiro (Christ the Redeemer)",
+			"planetId": "earth",
+			"lat": -22.9519,
+			"lon": -43.2105,
+			"kind": "christ_redeemer"
+		},
+		{
+			"id": "sydney",
+			"name": "Sydney (Opera House)",
+			"planetId": "earth",
+			"lat": -33.8568,
+			"lon": 151.2153,
+			"kind": "sydney_opera"
+		},
+		{
+			"id": "moscow",
+			"name": "Moscow (Kremlin & St. Basil)",
+			"planetId": "earth",
+			"lat": 55.7525,
+			"lon": 37.6231,
+			"kind": "kremlin"
+		},
+		{
+			"id": "everest",
+			"name": "Mount Everest",
+			"planetId": "earth",
+			"lat": 27.9881,
+			"lon": 86.925,
+			"kind": "summit_beacon"
+		},
+		{
+			"id": "moon_base",
+			"name": "Tranquility Base (Moon)",
+			"planetId": "moon",
+			"lat": 0,
+			"lon": 0,
+			"kind": "moon_base"
+		},
+		{
+			"id": "mars_base",
+			"name": "Ares Outpost (Mars)",
+			"planetId": "mars",
+			"lat": 0,
+			"lon": 0,
+			"kind": "mars_base"
+		}
+	]
+}

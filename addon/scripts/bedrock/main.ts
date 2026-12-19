@@ -18,6 +18,9 @@ import {
 	type Vector3,
 	world,
 } from "@minecraft/server"
+import rawLandmarksConfig from "../../../config/landmarks.json" with {
+	type: "json",
+}
 import rawPlanetsConfig from "../../../config/planets.json" with {
 	type: "json",
 }
@@ -39,7 +42,11 @@ import {
 	createPhysicsSystem,
 	createTransitionSystem,
 } from "../core/systems.ts"
-import type { PlanetsConfig } from "../core/types.ts"
+import type {
+	LandmarkDefinition,
+	LandmarksConfig,
+	PlanetsConfig,
+} from "../core/types.ts"
 
 const TICK_INTERVAL = 2 // 10 Hz (0.1s per tick)
 const TICK_DT_SECONDS = TICK_INTERVAL / 20
@@ -53,6 +60,9 @@ const SPACE_HELMET_ITEM_ID = "world:space_helmet"
 const ORBIT_NUDGE_DISTANCE = 8
 
 const registry = new PlanetRegistry(rawPlanetsConfig as PlanetsConfig)
+const landmarksById = new Map<string, LandmarkDefinition>(
+	(rawLandmarksConfig as LandmarksConfig).landmarks.map((lm) => [lm.id, lm]),
+)
 const effects: EngineEffect[] = []
 const ecs = new EcsWorld()
 ecs.addSystem(createFlightSystem(registry, effects))
@@ -162,11 +172,11 @@ function isWearingSpaceHelmet(player: Player): boolean {
 	return equip.getEquipment(EquipmentSlot.Head)?.typeId === SPACE_HELMET_ITEM_ID
 }
 
-function applyOrbitFog(player: Player, enabled: boolean): void {
-	const { fogId, fogUserId } = registry.orbit
+function applyFog(player: Player, fogId: string | null): void {
+	const { fogUserId } = registry.orbit
 	try {
 		player.runCommand(`fog @s remove ${fogUserId}`)
-		if (enabled) {
+		if (fogId) {
 			player.runCommand(`fog @s push ${fogId} ${fogUserId}`)
 		}
 	} catch (err) {
@@ -268,8 +278,8 @@ function executeEffect(effect: EngineEffect): void {
 	}
 
 	switch (effect.kind) {
-		case "set-orbit-fog":
-			applyOrbitFog(player, effect.enabled)
+		case "set-fog":
+			applyFog(player, effect.fogId)
 			return
 		case "apply-orbit-zero-g": {
 			const mode = player.getGameMode()
@@ -635,6 +645,39 @@ function handleLand(
 	return queueIntent(origin, intent, `Landing on ${target.id}...`)
 }
 
+function handleGoto(
+	origin: CustomCommandOrigin,
+	landmarkIdRaw: unknown,
+): CustomCommandResult {
+	const player = requirePlayer(origin)
+	if (!player) {
+		return {
+			status: CustomCommandStatus.Failure,
+			message: "Run this command as a player.",
+		}
+	}
+
+	const key =
+		typeof landmarkIdRaw === "string" ? landmarkIdRaw.trim().toLowerCase() : ""
+	const lm = landmarksById.get(key)
+	if (!lm) {
+		const valid = [...landmarksById.keys()].join(", ")
+		return {
+			status: CustomCommandStatus.Failure,
+			message: `Unknown landmark "${key}". Available: ${valid}`,
+		}
+	}
+
+	return queueIntent(
+		origin,
+		{
+			targetPlanetId: lm.planetId,
+			landingGeo: { lat: lm.lat, lon: lm.lon },
+		},
+		`Traveling to ${lm.name}...`,
+	)
+}
+
 function handleCam(origin: CustomCommandOrigin): CustomCommandResult {
 	const player = requirePlayer(origin)
 	if (!player) {
@@ -839,6 +882,35 @@ system.beforeEvents.startup.subscribe((event) => {
 				{ targetPlanetId: "moon" },
 				"Landing on Moon via ECS...",
 			),
+	)
+
+	registryCmd.registerCommand(
+		{
+			name: "world:mars",
+			description: "Land on Mars via ECS transition",
+			permissionLevel: CommandPermissionLevel.Any,
+			cheatsRequired: false,
+		},
+		(origin) =>
+			queueIntent(
+				origin,
+				{ targetPlanetId: "mars" },
+				"Landing on Mars via ECS...",
+			),
+	)
+
+	registryCmd.registerCommand(
+		{
+			name: "world:goto",
+			description:
+				"Travel to a landmark (paris, giza, newyork, tokyo, rio, sydney, moscow, everest, moon_base, mars_base)",
+			permissionLevel: CommandPermissionLevel.Any,
+			cheatsRequired: false,
+			mandatoryParameters: [
+				{ name: "landmark", type: CustomCommandParamType.String },
+			],
+		},
+		handleGoto,
 	)
 
 	registryCmd.registerCommand(

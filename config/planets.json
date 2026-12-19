@@ -9,12 +9,12 @@
 		{
 			"id": "earth",
 			"dimensionId": "minecraft:overworld",
-			"bounds": { "minX": -256, "maxX": 256, "minZ": -128, "maxZ": 128 },
+			"bounds": { "minX": -1024, "maxX": 1024, "minZ": -512, "maxZ": 512 },
 			"geoBounds": {
-				"minLat": 34.8,
-				"maxLat": 36.0,
-				"minLon": 138.2,
-				"maxLon": 140.4
+				"minLat": -90,
+				"maxLat": 90,
+				"minLon": -180,
+				"maxLon": 180
 			},
 			"atmosphereTopY": 300,
 			"landingY": 160,
@@ -24,7 +24,7 @@
 				"entityId": "world:planet_earth",
 				"center": { "x": 0, "y": 68, "z": 42 },
 				"radius": 25,
-				"captureRadius": 32
+				"captureRadius": 31
 			}
 		},
 		{
@@ -46,6 +46,28 @@
 				"center": { "x": 44, "y": 78, "z": 18 },
 				"radius": 7,
 				"captureRadius": 12
+			}
+		},
+		{
+			"id": "mars",
+			"dimensionId": "world:mars",
+			"bounds": { "minX": -128, "maxX": 128, "minZ": -128, "maxZ": 128 },
+			"geoBounds": {
+				"minLat": -90,
+				"maxLat": 90,
+				"minLon": -180,
+				"maxLon": 180
+			},
+			"atmosphereTopY": 240,
+			"landingY": 104,
+			"gravity": 0.38,
+			"breathable": false,
+			"fogId": "world:mars_fog",
+			"orbit": {
+				"entityId": "world:planet_mars",
+				"center": { "x": -44, "y": 74, "z": 22 },
+				"radius": 10,
+				"captureRadius": 15
 			}
 		}
 	]

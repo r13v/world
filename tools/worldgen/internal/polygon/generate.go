@@ -1,4 +1,4 @@
-// Package polygon generates the M3 mini-polygon world (real Earth region + Tokyo Tower + cratered Moon).
+// Package polygon generates multi-planet Bedrock LevelDB worlds (Earth + landmarks + Moon + Mars).
 package polygon
 
 import (
@@ -15,6 +15,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -41,26 +42,23 @@ const (
 	// OrbitDimID is the Bedrock 26.x custom dimension ID for world:orbit.
 	OrbitDimID int32 = 1001
 
-	// TokyoTowerLat is the latitude of Tokyo Tower.
-	TokyoTowerLat = 35.6586
-	// TokyoTowerLon is the longitude of Tokyo Tower.
-	TokyoTowerLon = 139.7454
-
 	// BehaviorPackUUID matches addon/packs/BP/manifest.json.
 	BehaviorPackUUID = "98991973-fb17-450f-a372-a70e0cf752f3"
 	// ResourcePackUUID matches addon/packs/RP/manifest.json.
 	ResourcePackUUID = "f4df435d-65bf-4b2d-af54-9a53303e8ed9"
 )
 
-// Options configures M3 mini-polygon generation.
+// Options configures world generation.
 type Options struct {
 	WorldName       string
 	WorldDir        string
 	OutputZip       string
 	PreviewPNG      string
+	EarthTexturePNG string
 	BehaviorPackDir string
 	ResourcePackDir string
 	Config          *config.PlanetsConfig
+	Landmarks       []config.LandmarkDefinition
 	EarthDEM        dem.Sampler
 }
 
@@ -96,14 +94,14 @@ func ensureMoonDimensionRegistered() error {
 // ElevationToBlockY maps real meters above/below sea level to Minecraft Y coordinates.
 func ElevationToBlockY(meters float64) int16 {
 	if meters < 0 {
-		depth := math.Min(30.0, math.Abs(meters)/100.0)
+		depth := math.Min(30.0, math.Abs(meters)/160.0)
 		return SeaLevel - int16(math.Max(1.0, math.Round(depth)))
 	}
-	if meters < 20 {
-		return SeaLevel + int16(math.Round(meters/10.0))
+	if meters < 8 {
+		return SeaLevel + int16(math.Round(meters/4.0))
 	}
-	// Smooth vertical exaggeration so Mt. Fuji (3776m) rises dramatically to y ~ 236.
-	scaled := 2.0 + math.Pow(meters/3800.0, 0.85)*172.0
+	// Smooth curve so Mount Everest (8849m) towers dramatically to y ~ 256 while continents read crisply.
+	scaled := 2.0 + math.Pow(meters/8850.0, 0.72)*192.0
 	y := min(max(int(math.Round(float64(SeaLevel)+scaled)), int(SeaLevel)), 300)
 	return int16(y)
 }
@@ -111,7 +109,6 @@ func ElevationToBlockY(meters float64) int16 {
 // MoonSurfaceY computes deterministic multi-scale cratered lunar surface height at (x, z).
 func MoonSurfaceY(x, z int) int16 {
 	fx, fz := float64(x), float64(z)
-	// Gentle maria undulations.
 	h := 72.0 + 3.5*math.Sin(fx*0.035)*math.Cos(fz*0.035) + 1.8*math.Sin(fx*0.09+fz*0.07)
 
 	type crater struct {
@@ -134,10 +131,8 @@ func MoonSurfaceY(x, z int) int16 {
 		d := math.Hypot(fx-c.cx, fz-c.cz)
 		if d < c.r {
 			t := d / c.r
-			// Bowl interior.
 			h -= c.depth * (1.0 - t*t)
 		} else if d < c.r*1.28 {
-			// Raised ejecta rim.
 			t := (d - c.r) / (c.r * 0.28)
 			h += (c.depth * 0.28) * math.Sin(t*math.Pi)
 		}
@@ -147,7 +142,7 @@ func MoonSurfaceY(x, z int) int16 {
 	return int16(val)
 }
 
-// Generate creates the M3 Japan + Moon Bedrock world, writes custom dimension metadata, and packs .mcworld.
+// Generate creates the Earth + Moon (+ Mars when configured) Bedrock world and packs .mcworld.
 func Generate(opts Options) error {
 	if opts.WorldDir == "" {
 		return errors.New("world directory is required")
@@ -159,7 +154,7 @@ func Generate(opts Options) error {
 		return errors.New("earth DEM sampler is required")
 	}
 	if opts.WorldName == "" {
-		opts.WorldName = "World Planets: Japan & Moon (M3)"
+		opts.WorldName = "World Planets: Earth, Moon & Mars"
 	}
 
 	earth, err := opts.Config.PlanetByID("earth")
@@ -170,8 +165,15 @@ func Generate(opts Options) error {
 	if err != nil {
 		return err
 	}
+	mars, _ := opts.Config.PlanetByID("mars")
+
 	if err := ensureMoonDimensionRegistered(); err != nil {
 		return fmt.Errorf("register moon dimension: %w", err)
+	}
+	if mars != nil {
+		if err := ensureMarsDimensionRegistered(); err != nil {
+			return fmt.Errorf("register mars dimension: %w", err)
+		}
 	}
 
 	if err := os.RemoveAll(opts.WorldDir); err != nil {
@@ -181,11 +183,11 @@ func Generate(opts Options) error {
 		return fmt.Errorf("create world dir: %w", err)
 	}
 
-	if err := writeWorldsToMCDB(opts, earth, moon); err != nil {
+	if err := writeWorldsToMCDB(opts, earth, moon, mars); err != nil {
 		return err
 	}
 
-	if err := writeCustomDimensionTables(filepath.Join(opts.WorldDir, "db"), opts.Config); err != nil {
+	if err := writeCustomDimensionTables(filepath.Join(opts.WorldDir, "db"), opts.Config, mars != nil); err != nil {
 		return err
 	}
 
@@ -195,8 +197,20 @@ func Generate(opts Options) error {
 		}
 	}
 	if opts.ResourcePackDir != "" {
-		if err := copyDir(opts.ResourcePackDir, filepath.Join(opts.WorldDir, "resource_packs", "world_rp")); err != nil {
+		rpDst := filepath.Join(opts.WorldDir, "resource_packs", "world_rp")
+		if err := copyDir(opts.ResourcePackDir, rpDst); err != nil {
 			return fmt.Errorf("embed resource pack: %w", err)
+		}
+		if opts.EarthTexturePNG != "" {
+			texBytes, err := os.ReadFile(opts.EarthTexturePNG)
+			if err != nil {
+				return fmt.Errorf("read exported earth texture: %w", err)
+			}
+			embeddedTex := filepath.Join(rpDst, "textures", "entity", "planet_earth.png")
+			//nolint:gosec // embeddedTex is a fixed path inside opts.WorldDir/resource_packs/world_rp.
+			if err := os.WriteFile(embeddedTex, texBytes, 0o600); err != nil {
+				return fmt.Errorf("update embedded earth texture: %w", err)
+			}
 		}
 	}
 	if err := writePackRefs(opts.WorldDir); err != nil {
@@ -212,21 +226,31 @@ func Generate(opts Options) error {
 }
 
 type blockPalette struct {
-	bedrock     uint32
-	stone       uint32
-	andesite    uint32
-	cobblestone uint32
-	gravel      uint32
-	dirt        uint32
-	grass       uint32
-	sand        uint32
-	snow        uint32
-	water       uint32
-	stoneBricks uint32
-	redConc     uint32
-	whiteConc   uint32
-	glass       uint32
-	seaLantern  uint32
+	bedrock      uint32
+	stone        uint32
+	andesite     uint32
+	cobblestone  uint32
+	gravel       uint32
+	dirt         uint32
+	grass        uint32
+	sand         uint32
+	redSand      uint32
+	sandstone    uint32
+	redSandstone uint32
+	orangeTerra  uint32
+	redTerra     uint32
+	snow         uint32
+	water        uint32
+	stoneBricks  uint32
+	bricks       uint32
+	gold         uint32
+	redConc      uint32
+	whiteConc    uint32
+	grayConc     uint32
+	cyanConc     uint32
+	blueConc     uint32
+	glass        uint32
+	seaLantern   uint32
 }
 
 type biomePalette struct {
@@ -235,58 +259,98 @@ type biomePalette struct {
 	plains      uint32
 	forest      uint32
 	taiga       uint32
+	desert      uint32
+	jungle      uint32
+	savanna     uint32
+	badlands    uint32
 	stonyPeaks  uint32
+	snowyPlains uint32
 	snowySlopes uint32
 }
 
 func newBlockPalette() blockPalette {
 	return blockPalette{
-		bedrock:     world.BlockRuntimeID(block.Bedrock{}),
-		stone:       world.BlockRuntimeID(block.Stone{}),
-		andesite:    world.BlockRuntimeID(block.Andesite{}),
-		cobblestone: world.BlockRuntimeID(block.Cobblestone{}),
-		gravel:      world.BlockRuntimeID(block.Gravel{}),
-		dirt:        world.BlockRuntimeID(block.Dirt{}),
-		grass:       world.BlockRuntimeID(block.Grass{}),
-		sand:        world.BlockRuntimeID(block.Sand{}),
-		snow:        world.BlockRuntimeID(block.Snow{}),
-		water:       world.BlockRuntimeID(block.Water{Still: true, Depth: 8}),
-		stoneBricks: world.BlockRuntimeID(block.StoneBricks{}),
-		redConc:     world.BlockRuntimeID(block.Concrete{Colour: item.ColourRed()}),
-		whiteConc:   world.BlockRuntimeID(block.Concrete{Colour: item.ColourWhite()}),
-		glass:       world.BlockRuntimeID(block.Glass{}),
-		seaLantern:  world.BlockRuntimeID(block.SeaLantern{}),
+		bedrock:      world.BlockRuntimeID(block.Bedrock{}),
+		stone:        world.BlockRuntimeID(block.Stone{}),
+		andesite:     world.BlockRuntimeID(block.Andesite{}),
+		cobblestone:  world.BlockRuntimeID(block.Cobblestone{}),
+		gravel:       world.BlockRuntimeID(block.Gravel{}),
+		dirt:         world.BlockRuntimeID(block.Dirt{}),
+		grass:        world.BlockRuntimeID(block.Grass{}),
+		sand:         world.BlockRuntimeID(block.Sand{}),
+		redSand:      world.BlockRuntimeID(block.Sand{Red: true}),
+		sandstone:    world.BlockRuntimeID(block.Sandstone{}),
+		redSandstone: world.BlockRuntimeID(block.Sandstone{Red: true}),
+		orangeTerra:  world.BlockRuntimeID(block.StainedTerracotta{Colour: item.ColourOrange()}),
+		redTerra:     world.BlockRuntimeID(block.StainedTerracotta{Colour: item.ColourRed()}),
+		snow:         world.BlockRuntimeID(block.Snow{}),
+		water:        world.BlockRuntimeID(block.Water{Still: true, Depth: 8}),
+		stoneBricks:  world.BlockRuntimeID(block.StoneBricks{}),
+		bricks:       world.BlockRuntimeID(block.Bricks{}),
+		gold:         world.BlockRuntimeID(block.Gold{}),
+		redConc:      world.BlockRuntimeID(block.Concrete{Colour: item.ColourRed()}),
+		whiteConc:    world.BlockRuntimeID(block.Concrete{Colour: item.ColourWhite()}),
+		grayConc:     world.BlockRuntimeID(block.Concrete{Colour: item.ColourGrey()}),
+		cyanConc:     world.BlockRuntimeID(block.Concrete{Colour: item.ColourCyan()}),
+		blueConc:     world.BlockRuntimeID(block.Concrete{Colour: item.ColourBlue()}),
+		glass:        world.BlockRuntimeID(block.Glass{}),
+		seaLantern:   world.BlockRuntimeID(block.SeaLantern{}),
 	}
 }
 
 func newBiomePalette() (biomePalette, error) {
 	var bp biomePalette
-	var err error
-	if bp.ocean, err = toBiomeID(biome.Ocean{}.EncodeBiome()); err != nil {
-		return bp, err
+	pairs := []struct {
+		dst *uint32
+		raw int
+	}{
+		{&bp.ocean, biome.Ocean{}.EncodeBiome()},
+		{&bp.beach, biome.Beach{}.EncodeBiome()},
+		{&bp.plains, biome.Plains{}.EncodeBiome()},
+		{&bp.forest, biome.Forest{}.EncodeBiome()},
+		{&bp.taiga, biome.Taiga{}.EncodeBiome()},
+		{&bp.desert, biome.Desert{}.EncodeBiome()},
+		{&bp.jungle, biome.Jungle{}.EncodeBiome()},
+		{&bp.savanna, biome.Savanna{}.EncodeBiome()},
+		{&bp.badlands, biome.Badlands{}.EncodeBiome()},
+		{&bp.stonyPeaks, biome.StonyPeaks{}.EncodeBiome()},
+		{&bp.snowyPlains, biome.SnowyPlains{}.EncodeBiome()},
+		{&bp.snowySlopes, biome.SnowySlopes{}.EncodeBiome()},
 	}
-	if bp.beach, err = toBiomeID(biome.Beach{}.EncodeBiome()); err != nil {
-		return bp, err
-	}
-	if bp.plains, err = toBiomeID(biome.Plains{}.EncodeBiome()); err != nil {
-		return bp, err
-	}
-	if bp.forest, err = toBiomeID(biome.Forest{}.EncodeBiome()); err != nil {
-		return bp, err
-	}
-	if bp.taiga, err = toBiomeID(biome.Taiga{}.EncodeBiome()); err != nil {
-		return bp, err
-	}
-	if bp.stonyPeaks, err = toBiomeID(biome.StonyPeaks{}.EncodeBiome()); err != nil {
-		return bp, err
-	}
-	if bp.snowySlopes, err = toBiomeID(biome.SnowySlopes{}.EncodeBiome()); err != nil {
-		return bp, err
+	for _, p := range pairs {
+		id, err := toBiomeID(p.raw)
+		if err != nil {
+			return bp, err
+		}
+		*p.dst = id
 	}
 	return bp, nil
 }
 
-func writeWorldsToMCDB(opts Options, earth, moon *config.PlanetDefinition) (retErr error) {
+func resolveEarthLandmarks(earth *config.PlanetDefinition, sampler dem.Sampler, defs []config.LandmarkDefinition) []placedLandmark {
+	placed := make([]placedLandmark, 0, len(defs))
+	for _, lm := range defs {
+		if lm.PlanetID != "earth" {
+			continue
+		}
+		if lm.Lat < earth.GeoBounds.MinLat || lm.Lat > earth.GeoBounds.MaxLat ||
+			lm.Lon < earth.GeoBounds.MinLon || lm.Lon > earth.GeoBounds.MaxLon {
+			continue
+		}
+		xF, zF := config.GeoToSurface(earth, lm.Lat, lm.Lon)
+		groundY := max(ElevationToBlockY(sampler.ElevationMeters(lm.Lat, lm.Lon)), SeaLevel+1)
+		placed = append(placed, placedLandmark{
+			id:      lm.ID,
+			kind:    lm.Kind,
+			x:       int(math.Round(xF)),
+			z:       int(math.Round(zF)),
+			groundY: groundY,
+		})
+	}
+	return placed
+}
+
+func writeWorldsToMCDB(opts Options, earth, moon, mars *config.PlanetDefinition) (retErr error) {
 	db, err := mcdb.Config{
 		Log: slog.New(slog.DiscardHandler),
 	}.Open(opts.WorldDir)
@@ -305,12 +369,8 @@ func writeWorldsToMCDB(opts Options, earth, moon *config.PlanetDefinition) (retE
 		return err
 	}
 
-	txF, tzF := config.GeoToSurface(earth, TokyoTowerLat, TokyoTowerLon)
-	towerX := int(math.Round(txF))
-	towerZ := int(math.Round(tzF))
-	towerGroundY := max(ElevationToBlockY(opts.EarthDEM.ElevationMeters(TokyoTowerLat, TokyoTowerLon)), SeaLevel+1)
-
-	if err := generateEarth(db, opts, earth, blocks, biomes, towerX, towerZ, towerGroundY); err != nil {
+	earthLandmarks := resolveEarthLandmarks(earth, opts.EarthDEM, opts.Landmarks)
+	if err := generateEarthParallel(db, opts, earth, blocks, biomes, earthLandmarks); err != nil {
 		return err
 	}
 
@@ -318,9 +378,21 @@ func writeWorldsToMCDB(opts Options, earth, moon *config.PlanetDefinition) (retE
 		return err
 	}
 
+	if mars != nil {
+		if err := generateMars(db, mars, blocks, biomes); err != nil {
+			return err
+		}
+	}
+
+	spawn := cube.Pos{0, int(SeaLevel) + 12, 0}
+	if len(earthLandmarks) > 0 {
+		first := earthLandmarks[0]
+		spawn = cube.Pos{first.x - 10, int(first.groundY) + 2, first.z}
+	}
+
 	settings := db.Settings()
 	settings.Name = opts.WorldName
-	settings.Spawn = cube.Pos{towerX - 10, int(towerGroundY) + 2, towerZ}
+	settings.Spawn = spawn
 	settings.DefaultGameMode = world.GameModeCreative
 	settings.Difficulty = world.DifficultyPeaceful
 	settings.Time = 6000
@@ -330,14 +402,22 @@ func writeWorldsToMCDB(opts Options, earth, moon *config.PlanetDefinition) (retE
 	return nil
 }
 
-func generateEarth(
+type chunkCoord struct {
+	cx, cz int
+}
+
+type builtChunk struct {
+	cx, cz int
+	c      *chunk.Chunk
+}
+
+func generateEarthParallel(
 	db *mcdb.DB,
 	opts Options,
 	earth *config.PlanetDefinition,
 	blocks blockPalette,
 	biomes biomePalette,
-	towerX, towerZ int,
-	towerGroundY int16,
+	landmarks []placedLandmark,
 ) error {
 	minCX := int(math.Floor(earth.Bounds.MinX / 16.0))
 	maxCX := int(math.Ceil(earth.Bounds.MaxX/16.0)) - 1
@@ -357,80 +437,79 @@ func generateEarth(
 	width := (maxCX - minCX + 1) * 16
 	height := (maxCZ - minCZ + 1) * 16
 	var preview *image.RGBA
-	if opts.PreviewPNG != "" {
+	if opts.PreviewPNG != "" || opts.EarthTexturePNG != "" {
 		preview = image.NewRGBA(image.Rect(0, 0, width, height))
 	}
 
+	totalChunks := (maxCX - minCX + 1) * (maxCZ - minCZ + 1)
+	jobs := make(chan chunkCoord, totalChunks)
 	for cx := minCX; cx <= maxCX; cx++ {
 		for cz := minCZ; cz <= maxCZ; cz++ {
-			c := chunk.New(world.DefaultBlockRegistry, dimRange)
+			jobs <- chunkCoord{cx: cx, cz: cz}
+		}
+	}
+	close(jobs)
 
-			for lx := range uint8(16) {
-				wx := cx*16 + int(lx)
-				for lz := range uint8(16) {
-					wz := cz*16 + int(lz)
-					lat, lon := config.SurfaceToGeo(earth, float64(wx), float64(wz))
-					meters := opts.EarthDEM.ElevationMeters(lat, lon)
-					topY := ElevationToBlockY(meters)
+	workers := min(max(runtime.NumCPU(), 1), 12)
+	results := make(chan builtChunk, workers*4)
 
-					biomeID, topBlock, subBlock, pCol := classifyEarthColumn(meters)
-
-					c.SetBlock(lx, minY, lz, 0, blocks.bedrock)
-					for y := minY + 1; y <= topY; y++ {
-						var rid uint32
-						switch {
-						case y == topY:
-							rid = topBlock(blocks)
-						case y >= topY-3:
-							rid = subBlock(blocks)
-						default:
-							rid = blocks.stone
-						}
-						c.SetBlock(lx, y, lz, 0, rid)
-					}
-
-					for y := topY + 1; y <= SeaLevel; y++ {
-						c.SetBlock(lx, y, lz, 0, blocks.water)
-					}
-
-					for y := minY; y <= maxY; y += 4 {
-						c.SetBiome(lx, y, lz, biomeID(biomes))
-					}
-
-					if preview != nil {
-						px := wx - minCX*16
-						py := wz - minCZ*16
-						preview.SetRGBA(px, py, pCol)
-					}
-				}
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Go(func() {
+			for job := range jobs {
+				c := buildEarthChunk(job.cx, job.cz, minCX, minCZ, minY, maxY, dimRange, earth, opts.EarthDEM, blocks, biomes, landmarks, preview)
+				results <- builtChunk{cx: job.cx, cz: job.cz, c: c}
 			}
+		})
+	}
+	go func() {
+		wg.Wait()
+		close(results)
+	}()
 
-			stampTokyoTowerInChunk(c, cx, cz, towerX, towerZ, towerGroundY, blocks)
+	var storeErr error
+	for res := range results {
+		if storeErr != nil {
+			continue
+		}
+		cx32, err := toInt32(res.cx)
+		if err != nil {
+			storeErr = err
+			continue
+		}
+		cz32, err := toInt32(res.cz)
+		if err != nil {
+			storeErr = err
+			continue
+		}
+		if err := db.StoreColumn(world.ChunkPos{cx32, cz32}, world.Overworld, &chunk.Column{Chunk: res.c}); err != nil {
+			storeErr = fmt.Errorf("store earth chunk (%d, %d): %w", res.cx, res.cz, err)
+		}
+	}
+	if storeErr != nil {
+		return storeErr
+	}
 
-			c.Compact()
-			cx32, err := toInt32(cx)
-			if err != nil {
-				return err
-			}
-			cz32, err := toInt32(cz)
-			if err != nil {
-				return err
-			}
-			pos := world.ChunkPos{cx32, cz32}
-			if err := db.StoreColumn(pos, world.Overworld, &chunk.Column{Chunk: c}); err != nil {
-				return fmt.Errorf("store earth chunk (%d, %d): %w", cx, cz, err)
-			}
+	if preview != nil && opts.EarthTexturePNG != "" {
+		tex := downsampleRGBA(preview, 512, 256)
+		if err := writePNG(opts.EarthTexturePNG, tex); err != nil {
+			return err
 		}
 	}
 
-	if preview != nil {
-		// Mark Tokyo Tower with a crisp red crosshair on the preview PNG.
-		px := towerX - minCX*16
-		py := towerZ - minCZ*16
-		red := color.RGBA{R: 255, G: 30, B: 30, A: 255}
-		for d := -4; d <= 4; d++ {
-			preview.SetRGBA(px+d, py, red)
-			preview.SetRGBA(px, py+d, red)
+	if preview != nil && opts.PreviewPNG != "" {
+		red := color.RGBA{R: 255, G: 36, B: 36, A: 255}
+		for _, lm := range landmarks {
+			px := lm.x - minCX*16
+			py := lm.z - minCZ*16
+			for d := -5; d <= 5; d++ {
+				if px+d >= 0 && px+d < width && py >= 0 && py < height {
+					preview.SetRGBA(px+d, py, red)
+				}
+				if px >= 0 && px < width && py+d >= 0 && py+d < height {
+					preview.SetRGBA(px, py+d, red)
+				}
+			}
 		}
 		if err := writePNG(opts.PreviewPNG, preview); err != nil {
 			return err
@@ -439,155 +518,170 @@ func generateEarth(
 	return nil
 }
 
-func classifyEarthColumn(meters float64) (
-	biomeFn func(biomePalette) uint32,
-	topFn func(blockPalette) uint32,
-	subFn func(blockPalette) uint32,
-	previewCol color.RGBA,
-) {
-	switch {
-	case meters < 0:
-		shade := uint8(math.Max(28, 125+meters/35.0))
-		return func(b biomePalette) uint32 { return b.ocean },
-			func(p blockPalette) uint32 { return p.sand },
-			func(p blockPalette) uint32 { return p.gravel },
-			color.RGBA{R: 16, G: shade / 2, B: shade + 40, A: 255}
-	case meters < 4:
-		return func(b biomePalette) uint32 { return b.beach },
-			func(p blockPalette) uint32 { return p.sand },
-			func(p blockPalette) uint32 { return p.sand },
-			color.RGBA{R: 215, G: 198, B: 140, A: 255}
-	case meters < 350:
-		return func(b biomePalette) uint32 { return b.plains },
-			func(p blockPalette) uint32 { return p.grass },
-			func(p blockPalette) uint32 { return p.dirt },
-			color.RGBA{R: 88, G: 158, B: 74, A: 255}
-	case meters < 1200:
-		return func(b biomePalette) uint32 { return b.forest },
-			func(p blockPalette) uint32 { return p.grass },
-			func(p blockPalette) uint32 { return p.dirt },
-			color.RGBA{R: 52, G: 118, B: 56, A: 255}
-	case meters < 1800:
-		return func(b biomePalette) uint32 { return b.taiga },
-			func(p blockPalette) uint32 { return p.grass },
-			func(p blockPalette) uint32 { return p.stone },
-			color.RGBA{R: 46, G: 94, B: 68, A: 255}
-	case meters < 2500:
-		return func(b biomePalette) uint32 { return b.stonyPeaks },
-			func(p blockPalette) uint32 { return p.andesite },
-			func(p blockPalette) uint32 { return p.stone },
-			color.RGBA{R: 128, G: 124, B: 120, A: 255}
-	default:
-		return func(b biomePalette) uint32 { return b.snowySlopes },
-			func(p blockPalette) uint32 { return p.snow },
-			func(p blockPalette) uint32 { return p.stone },
-			color.RGBA{R: 242, G: 246, B: 252, A: 255}
+func buildEarthChunk(
+	cx, cz, minCX, minCZ int,
+	minY, maxY int16,
+	dimRange cube.Range,
+	earth *config.PlanetDefinition,
+	sampler dem.Sampler,
+	blocks blockPalette,
+	biomes biomePalette,
+	landmarks []placedLandmark,
+	preview *image.RGBA,
+) *chunk.Chunk {
+	c := chunk.New(world.DefaultBlockRegistry, dimRange)
+
+	for lx := range uint8(16) {
+		wx := cx*16 + int(lx)
+		for lz := range uint8(16) {
+			wz := cz*16 + int(lz)
+			lat, lon := config.SurfaceToGeo(earth, float64(wx), float64(wz))
+			meters := sampler.ElevationMeters(lat, lon)
+			// Antarctica ice sheet below -66 deg where Mercator tiles clamp at -85 deg.
+			if lat < -68 && meters < 0 {
+				meters = 180 + (-68-lat)*35
+			}
+			topY := ElevationToBlockY(meters)
+
+			biomeID, topRID, subRID, pCol := classifyGlobalEarthColumn(lat, lon, meters, blocks, biomes)
+
+			c.SetBlock(lx, minY, lz, 0, blocks.bedrock)
+			for y := minY + 1; y <= topY; y++ {
+				var rid uint32
+				switch {
+				case y == topY:
+					rid = topRID
+				case y >= topY-3:
+					rid = subRID
+				default:
+					rid = blocks.stone
+				}
+				c.SetBlock(lx, y, lz, 0, rid)
+			}
+
+			for y := topY + 1; y <= SeaLevel; y++ {
+				c.SetBlock(lx, y, lz, 0, blocks.water)
+			}
+
+			for y := minY; y <= maxY; y += 4 {
+				c.SetBiome(lx, y, lz, biomeID)
+			}
+
+			if preview != nil {
+				// Distinct (px, py) pixels per chunk -> safe concurrent writes into disjoint RGBA offsets.
+				px := wx - minCX*16
+				py := wz - minCZ*16
+				preview.SetRGBA(px, py, pCol)
+			}
+		}
 	}
+
+	for _, lm := range landmarks {
+		stampLandmarkInChunk(c, cx, cz, lm, blocks)
+	}
+
+	c.Compact()
+	return c
 }
 
-func stampTokyoTowerInChunk(
-	c *chunk.Chunk,
-	cx, cz, towerX, towerZ int,
-	groundY int16,
-	blocks blockPalette,
-) {
-	const plazaRadius = 12
-	chunkMinX := cx * 16
-	chunkMinZ := cz * 16
-	if towerX+plazaRadius < chunkMinX || towerX-plazaRadius > chunkMinX+15 ||
-		towerZ+plazaRadius < chunkMinZ || towerZ-plazaRadius > chunkMinZ+15 {
-		return
-	}
+func biomeNoise(lat, lon float64) float64 {
+	return 2.6*math.Sin(lon*0.09+lat*0.13) +
+		1.6*math.Cos(lon*0.21-lat*0.17) +
+		0.9*math.Sin(lon*0.43+lat*0.37)
+}
 
-	setWorldBlock := func(wx int, wy int16, wz int, rid uint32) {
-		lx := wx - chunkMinX
-		lz := wz - chunkMinZ
-		if lx < 0 || lx > 15 || lz < 0 || lz > 15 {
-			return
-		}
-		if wy < -64 || wy > 319 {
-			return
-		}
-		c.SetBlock(uint8(lx), wy, uint8(lz), 0, rid)
+func isMajorDesert(lat, lon, jitter float64) bool {
+	type desertRegion struct {
+		lat, lon, rLat, rLon float64
 	}
-
-	// Stone-brick plaza base.
-	for dx := -plazaRadius; dx <= plazaRadius; dx++ {
-		for dz := -plazaRadius; dz <= plazaRadius; dz++ {
-			for y := groundY - 3; y <= groundY; y++ {
-				setWorldBlock(towerX+dx, y, towerZ+dz, blocks.stoneBricks)
-			}
+	deserts := []desertRegion{
+		{lat: 23, lon: 12, rLat: 10.5, rLon: 30},  // Sahara
+		{lat: 24, lon: 47, rLat: 10.0, rLon: 14},  // Arabian Desert
+		{lat: 41.5, lon: 95, rLat: 5.5, rLon: 17}, // Gobi & Taklamakan
+		{lat: -25, lon: 130, rLat: 7.5, rLon: 13}, // Australian Outback
+		{lat: 31, lon: -111, rLat: 6.5, rLon: 7},  // Sonoran & Mojave
+		{lat: -24, lon: 17, rLat: 5.5, rLon: 5.5}, // Namib & Kalahari
+	}
+	for _, d := range deserts {
+		dLat := (lat - d.lat) / d.rLat
+		dLon := (lon - d.lon) / d.rLon
+		if dLat*dLat+dLon*dLon <= 1.0+jitter*0.08 {
+			return true
 		}
 	}
+	return false
+}
 
-	// 45-block Tokyo Tower: tapering red/white lattice legs, main deck at +18, top deck at +32, spire to +45.
-	const towerHeight = 45
-	for dy := 1; dy <= towerHeight; dy++ {
-		y := groundY + int16(dy)
-		colorBlock := blocks.redConc
-		if (dy/5)%2 == 1 {
-			colorBlock = blocks.whiteConc
-		}
+func classifyGlobalEarthColumn(
+	lat, lon, meters float64,
+	b blockPalette,
+	bm biomePalette,
+) (biomeID, topRID, subRID uint32, pCol color.RGBA) {
+	absLat := math.Abs(lat)
+	jitter := biomeNoise(lat, lon)
 
-		switch {
-		case dy <= 16:
-			// Four tapering corner legs + cross braces every 4 blocks.
-			span := 6 - dy/4
-			for _, sx := range []int{-span, span} {
-				for _, sz := range []int{-span, span} {
-					setWorldBlock(towerX+sx, y, towerZ+sz, colorBlock)
-				}
-			}
-			if dy%4 == 0 {
-				for s := -span; s <= span; s++ {
-					setWorldBlock(towerX+s, y, towerZ-span, colorBlock)
-					setWorldBlock(towerX+s, y, towerZ+span, colorBlock)
-					setWorldBlock(towerX-span, y, towerZ+s, colorBlock)
-					setWorldBlock(towerX+span, y, towerZ+s, colorBlock)
-				}
-			}
-		case dy <= 20:
-			// Main observation deck (glass perimeter + concrete floor/roof).
-			const r = 3
-			for dx := -r; dx <= r; dx++ {
-				for dz := -r; dz <= r; dz++ {
-					edge := dx == -r || dx == r || dz == -r || dz == r
-					switch {
-					case dy == 17 || dy == 20:
-						setWorldBlock(towerX+dx, y, towerZ+dz, blocks.whiteConc)
-					case edge:
-						setWorldBlock(towerX+dx, y, towerZ+dz, blocks.glass)
-					}
-				}
-			}
-		case dy <= 31:
-			// Upper tapering shaft.
-			span := 2 - (dy-21)/6
-			for _, sx := range []int{-span, span} {
-				for _, sz := range []int{-span, span} {
-					setWorldBlock(towerX+sx, y, towerZ+sz, colorBlock)
-				}
-			}
-		case dy <= 34:
-			// Top observation deck.
-			for dx := -2; dx <= 2; dx++ {
-				for dz := -2; dz <= 2; dz++ {
-					edge := dx == -2 || dx == 2 || dz == -2 || dz == 2
-					if dy == 32 || dy == 34 {
-						setWorldBlock(towerX+dx, y, towerZ+dz, blocks.redConc)
-					} else if edge {
-						setWorldBlock(towerX+dx, y, towerZ+dz, blocks.glass)
-					}
-				}
-			}
-		case dy < towerHeight:
-			// Antenna spire.
-			setWorldBlock(towerX, y, towerZ, colorBlock)
-		default:
-			// Glowing beacon tip.
-			setWorldBlock(towerX, y, towerZ, blocks.seaLantern)
+	if meters < 0 {
+		shade := uint8(min(max(int(128+meters/55.0), 26), 135))
+		return bm.ocean, b.sand, b.gravel, color.RGBA{R: 16, G: shade / 2, B: shade + 48, A: 255}
+	}
+
+	// Polar ice sheets & Greenland
+	if absLat > 70+jitter*0.6 || lat < -64+jitter*0.5 || (lat > 61+jitter*0.5 && lon > -60 && lon < -15) {
+		return bm.snowyPlains, b.snow, b.stone, color.RGBA{R: 236, G: 242, B: 250, A: 255}
+	}
+
+	// Alpine snow peaks & rocky mountains
+	if meters >= 2600 {
+		return bm.snowySlopes, b.snow, b.stone, color.RGBA{R: 244, G: 246, B: 252, A: 255}
+	}
+	if meters >= 1700 {
+		return bm.stonyPeaks, b.andesite, b.stone, color.RGBA{R: 132, G: 126, B: 120, A: 255}
+	}
+
+	// Sandy coastal strip
+	if meters < 5 {
+		return bm.beach, b.sand, b.sand, color.RGBA{R: 214, G: 198, B: 140, A: 255}
+	}
+
+	// Major arid deserts
+	if isMajorDesert(lat, lon, jitter) {
+		return bm.desert, b.sand, b.sandstone, color.RGBA{R: 214, G: 186, B: 124, A: 255}
+	}
+
+	// Tropical rainforest (Amazon, Congo, SE Asia)
+	if absLat < 12+jitter*0.8 && meters < 1100 {
+		return bm.jungle, b.grass, b.dirt, color.RGBA{R: 34, G: 112, B: 46, A: 255}
+	}
+
+	// Tropical savanna
+	if absLat < 22+jitter*0.9 {
+		return bm.savanna, b.grass, b.dirt, color.RGBA{R: 138, G: 152, B: 68, A: 255}
+	}
+
+	// Boreal taiga
+	if absLat > 54+jitter*0.9 {
+		return bm.taiga, b.grass, b.dirt, color.RGBA{R: 48, G: 98, B: 66, A: 255}
+	}
+
+	// Temperate forests & plains
+	if meters >= 450 {
+		return bm.forest, b.grass, b.dirt, color.RGBA{R: 54, G: 122, B: 56, A: 255}
+	}
+	return bm.plains, b.grass, b.dirt, color.RGBA{R: 86, G: 156, B: 74, A: 255}
+}
+
+func downsampleRGBA(src *image.RGBA, dstW, dstH int) *image.RGBA {
+	dst := image.NewRGBA(image.Rect(0, 0, dstW, dstH))
+	srcW := src.Bounds().Dx()
+	srcH := src.Bounds().Dy()
+	for y := range dstH {
+		sy := (y * srcH) / dstH
+		for x := range dstW {
+			sx := (x * srcW) / dstW
+			dst.SetRGBA(x, y, src.RGBAAt(sx, sy))
 		}
 	}
+	return dst
 }
 
 func generateMoon(
@@ -610,6 +704,8 @@ func generateMoon(
 	if err != nil {
 		return err
 	}
+
+	baseY := MoonSurfaceY(0, 0)
 
 	for cx := minCX; cx <= maxCX; cx++ {
 		for cz := minCZ; cz <= maxCZ; cz++ {
@@ -647,16 +743,16 @@ func generateMoon(
 				}
 			}
 
-			// Small lunar landing beacon at (0, y, 0).
+			// Tranquility Base pad + beacon at (0, y, 0).
 			if cx == 0 && cz == 0 {
-				centerY := MoonSurfaceY(0, 0)
-				for dx := range uint8(3) {
-					for dz := range uint8(3) {
-						c.SetBlock(dx, centerY, dz, 0, blocks.stoneBricks)
+				set := makeChunkSetter(c, cx, cz)
+				for dx := -3; dx <= 3; dx++ {
+					for dz := -3; dz <= 3; dz++ {
+						set(dx, baseY, dz, blocks.stoneBricks)
 					}
 				}
-				c.SetBlock(1, centerY+1, 1, 0, blocks.whiteConc)
-				c.SetBlock(1, centerY+2, 1, 0, blocks.seaLantern)
+				set(0, baseY+1, 0, blocks.whiteConc)
+				set(0, baseY+2, 0, blocks.seaLantern)
 			}
 
 			c.Compact()
@@ -677,7 +773,7 @@ func generateMoon(
 	return nil
 }
 
-func writeCustomDimensionTables(dbDir string, cfg *config.PlanetsConfig) (retErr error) {
+func writeCustomDimensionTables(dbDir string, cfg *config.PlanetsConfig, hasMars bool) (retErr error) {
 	ldb, err := leveldb.OpenFile(dbDir, nil)
 	if err != nil {
 		return fmt.Errorf("open leveldb for custom dimensions: %w", err)
@@ -692,6 +788,10 @@ func writeCustomDimensionTables(dbDir string, cfg *config.PlanetsConfig) (retErr
 		"world:moon":          MoonDimID,
 		cfg.Orbit.DimensionID: OrbitDimID,
 	}
+	if hasMars {
+		entries["world:mars"] = MarsDimID
+	}
+
 	tableBytes, err := nbt.MarshalEncoding(map[string]any{"entries": entries}, nbt.LittleEndian)
 	if err != nil {
 		return fmt.Errorf("marshal DimensionNameIdTable: %w", err)

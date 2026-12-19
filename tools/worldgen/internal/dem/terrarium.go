@@ -12,12 +12,15 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
 const (
 	terrariumURLTemplate = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png"
 	tileSize             = 256
+	maxFetchWorkers      = 8
+	maxMercatorLat       = 85.0
 )
 
 // Sampler returns real-world elevation in meters (negative below sea level) at (lat, lon).
@@ -36,7 +39,7 @@ type TerrariumSampler struct {
 	tiles    map[tileKey]image.Image
 }
 
-// NewTerrariumSampler preloads all Terrarium tiles covering [minLat..maxLat, minLon..maxLon] at zoom.
+// NewTerrariumSampler preloads all Terrarium tiles covering [minLat..maxLat, minLon..maxLon] at zoom concurrently.
 func NewTerrariumSampler(ctx context.Context, zoom int, cacheDir string, minLat, maxLat, minLon, maxLon float64) (*TerrariumSampler, error) {
 	if zoom < 0 || zoom > 15 {
 		return nil, fmt.Errorf("invalid terrarium zoom %d", zoom)
@@ -48,21 +51,59 @@ func NewTerrariumSampler(ctx context.Context, zoom int, cacheDir string, minLat,
 	minTX, maxTY := latLonToTile(minLat, minLon, zoom)
 	maxTX, minTY := latLonToTile(maxLat, maxLon, zoom)
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	var keys []tileKey
+	for tx := minTX; tx <= maxTX; tx++ {
+		for ty := minTY; ty <= maxTY; ty++ {
+			keys = append(keys, tileKey{x: tx, y: ty})
+		}
+	}
+
 	s := &TerrariumSampler{
 		zoom:     zoom,
 		cacheDir: cacheDir,
-		tiles:    make(map[tileKey]image.Image),
+		tiles:    make(map[tileKey]image.Image, len(keys)),
 	}
 
-	for tx := minTX; tx <= maxTX; tx++ {
-		for ty := minTY; ty <= maxTY; ty++ {
-			img, err := s.loadOrFetchTile(ctx, client, tx, ty)
-			if err != nil {
-				return nil, err
+	client := &http.Client{Timeout: 30 * time.Second}
+	jobs := make(chan tileKey, len(keys))
+	for _, k := range keys {
+		jobs <- k
+	}
+	close(jobs)
+
+	var (
+		mu       sync.Mutex
+		wg       sync.WaitGroup
+		firstErr error
+	)
+
+	workers := min(maxFetchWorkers, max(1, len(keys)))
+	for range workers {
+		wg.Go(func() {
+			for k := range jobs {
+				mu.Lock()
+				failed := firstErr != nil
+				mu.Unlock()
+				if failed {
+					return
+				}
+				img, err := s.loadOrFetchTile(ctx, client, k.x, k.y)
+				mu.Lock()
+				if err != nil {
+					if firstErr == nil {
+						firstErr = err
+					}
+				} else {
+					s.tiles[k] = img
+				}
+				mu.Unlock()
 			}
-			s.tiles[tileKey{x: tx, y: ty}] = img
-		}
+		})
+	}
+	wg.Wait()
+
+	if firstErr != nil {
+		return nil, firstErr
 	}
 	return s, nil
 }
@@ -137,16 +178,8 @@ func (s *TerrariumSampler) ElevationMeters(lat, lon float64) float64 {
 func (s *TerrariumSampler) sampleGlobalPixel(gx, gy int) float64 {
 	n := 1 << s.zoom
 	maxPx := n*tileSize - 1
-	if gx < 0 {
-		gx = 0
-	} else if gx > maxPx {
-		gx = maxPx
-	}
-	if gy < 0 {
-		gy = 0
-	} else if gy > maxPx {
-		gy = maxPx
-	}
+	gx = min(max(gx, 0), maxPx)
+	gy = min(max(gy, 0), maxPx)
 
 	tx := gx / tileSize
 	ty := gy / tileSize
@@ -165,9 +198,11 @@ func (s *TerrariumSampler) sampleGlobalPixel(gx, gy int) float64 {
 }
 
 func latLonToTileFloat(lat, lon float64, zoom int) (fx, fy float64) {
+	clampedLat := min(max(lat, -maxMercatorLat), maxMercatorLat)
+	clampedLon := min(max(lon, -180.0), 179.9999)
 	n := math.Exp2(float64(zoom))
-	fx = ((lon + 180.0) / 360.0) * n
-	latRad := lat * math.Pi / 180.0
+	fx = ((clampedLon + 180.0) / 360.0) * n
+	latRad := clampedLat * math.Pi / 180.0
 	fy = (1.0 - math.Log(math.Tan(latRad)+1.0/math.Cos(latRad))/math.Pi) / 2.0 * n
 	return fx, fy
 }
@@ -175,17 +210,7 @@ func latLonToTileFloat(lat, lon float64, zoom int) (fx, fy float64) {
 func latLonToTile(lat, lon float64, zoom int) (tx, ty int) {
 	fx, fy := latLonToTileFloat(lat, lon, zoom)
 	n := 1 << zoom
-	tx = int(math.Floor(fx))
-	ty = int(math.Floor(fy))
-	if tx < 0 {
-		tx = 0
-	} else if tx >= n {
-		tx = n - 1
-	}
-	if ty < 0 {
-		ty = 0
-	} else if ty >= n {
-		ty = n - 1
-	}
+	tx = min(max(int(math.Floor(fx)), 0), n-1)
+	ty = min(max(int(math.Floor(fy)), 0), n-1)
 	return tx, ty
 }

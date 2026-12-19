@@ -44,7 +44,21 @@ export interface PlanetDefinition {
 	landingY: number
 	gravity: number
 	breathable: boolean
+	fogId?: string
 	orbit: OrbitBodyConfig
+}
+
+export interface LandmarkDefinition {
+	id: string
+	name: string
+	planetId: string
+	lat: number
+	lon: number
+	kind: string
+}
+
+export interface LandmarksConfig {
+	landmarks: LandmarkDefinition[]
 }
 
 export interface OrbitDimensionConfig {

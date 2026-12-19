@@ -56,9 +56,9 @@ export type EngineEffect =
 			reason: string
 	  }
 	| {
-			kind: "set-orbit-fog"
+			kind: "set-fog"
 			entityId: EntityId
-			enabled: boolean
+			fogId: string | null
 	  }
 	| {
 			kind: "apply-orbit-zero-g"

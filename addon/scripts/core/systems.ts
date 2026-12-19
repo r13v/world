@@ -36,7 +36,7 @@ function emitOrbitArrival(
 	body.transitionCooldownSeconds = TRANSITION_COOLDOWN_SECONDS
 
 	effects.push(
-		{ kind: "set-orbit-fog", entityId, enabled: true },
+		{ kind: "set-fog", entityId, fogId: registry.orbit.fogId },
 		{
 			kind: "teleport",
 			entityId,
@@ -64,7 +64,7 @@ function emitSurfaceLanding(
 	body.transitionCooldownSeconds = TRANSITION_COOLDOWN_SECONDS
 
 	effects.push(
-		{ kind: "set-orbit-fog", entityId, enabled: false },
+		{ kind: "set-fog", entityId, fogId: planet.fogId ?? null },
 		{
 			kind: "teleport",
 			entityId,
@@ -146,7 +146,8 @@ export function createTransitionSystem(
 				)
 			}
 
-			const wasOrbit = body.mode === "orbit"
+			const prevMode = body.mode
+			const prevPlanetId = body.planetId
 			const currentPlanet = registry.getByDimension(loc.dimensionId)
 			const inOrbit = registry.isOrbitDimension(loc.dimensionId)
 
@@ -154,12 +155,23 @@ export function createTransitionSystem(
 				body.mode = "surface"
 				body.planetId = currentPlanet.id
 				body.lastGeo = surfaceToGeo(currentPlanet, loc.pos.x, loc.pos.z)
-				if (wasOrbit) {
-					effects.push({ kind: "set-orbit-fog", entityId, enabled: false })
+				if (prevMode === "orbit" || prevPlanetId !== currentPlanet.id) {
+					effects.push({
+						kind: "set-fog",
+						entityId,
+						fogId: currentPlanet.fogId ?? null,
+					})
 				}
 			} else if (inOrbit) {
 				body.mode = "orbit"
 				body.planetId = null
+				if (prevMode !== "orbit") {
+					effects.push({
+						kind: "set-fog",
+						entityId,
+						fogId: registry.orbit.fogId,
+					})
+				}
 			}
 
 			const resetVehicleOnTransition = (): void => {
