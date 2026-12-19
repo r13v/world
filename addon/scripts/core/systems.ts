@@ -239,7 +239,11 @@ export function createPhysicsSystem(
 			const inOrbit = registry.isOrbitDimension(loc.dimensionId)
 			if (inOrbit) {
 				effects.push({ kind: "apply-orbit-zero-g", entityId })
-			} else if (planet && planet.gravity < 0.99 && planet.gravity > 0) {
+			} else if (
+				planet &&
+				planet.gravity > 0 &&
+				Math.abs(planet.gravity - 1.0) > 0.01
+			) {
 				effects.push({
 					kind: "apply-gravity",
 					entityId,
@@ -272,6 +276,21 @@ export function createPhysicsSystem(
 							effects.push({ kind: "suffocation-damage", entityId, amount: 1 })
 						}
 					}
+				}
+
+				const ambientDmg = planet?.ambientDamagePerSecond ?? 0
+				if (ambientDmg > 0 && !atmo.hasSuit) {
+					atmo.heatTickAccum += dtSeconds
+					if (atmo.heatTickAccum >= SUFFOCATION_DAMAGE_INTERVAL) {
+						atmo.heatTickAccum -= SUFFOCATION_DAMAGE_INTERVAL
+						effects.push({
+							kind: "ambient-heat-damage",
+							entityId,
+							amount: ambientDmg,
+						})
+					}
+				} else {
+					atmo.heatTickAccum = 0
 				}
 
 				if (atmo.suffocating && !prevSuffocating) {
@@ -315,14 +334,18 @@ export function createPhysicsSystem(
 					const targetPart =
 						telemetry.targetedPlanetId && telemetry.targetedGeo
 							? `Target: ${telemetry.targetedPlanetId} (${telemetry.targetedGeo.lat.toFixed(1)}, ${telemetry.targetedGeo.lon.toFixed(1)})`
-							: "Look at Earth/Moon sphere"
+							: "Look at a planet sphere"
 					text = `ORBIT | ${targetPart} | ${o2Part}`
 				} else if (vehicle?.launching && planet) {
 					text = `LAUNCH Y:${Math.round(loc.pos.y)}/${planet.atmosphereTopY} | ${o2Part}`
 				} else if (vehicle?.ridingRocket) {
 					text = `ROCKET READY — use Flight Computer or /world:launch | ${o2Part}`
 				} else if (planet) {
-					text = `${planet.id.toUpperCase()} g:${planet.gravity} | ${o2Part}`
+					const heatTag =
+						(planet.ambientDamagePerSecond ?? 0) > 0 && !atmo?.hasSuit
+							? " | HEAT!"
+							: ""
+					text = `${planet.id.toUpperCase()} g:${planet.gravity}${heatTag} | ${o2Part}`
 				} else {
 					text = o2Part
 				}

@@ -1,0 +1,27 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:block": {
+		"description": {
+			"identifier": "world:lunar_titanium_ore",
+			"menu_category": {
+				"category": "nature"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "minecraft:geometry.full_block",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "world_lunar_titanium_ore",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 2.4
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 6.0
+			},
+			"minecraft:map_color": "#8b9bb4"
+		}
+	}
+}

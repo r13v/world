@@ -1,0 +1,22 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "world:venus_wisp",
+			"materials": {
+				"default": "entity_emissive"
+			},
+			"textures": {
+				"default": "textures/entity/venus_wisp"
+			},
+			"geometry": {
+				"default": "geometry.world_venus_wisp"
+			},
+			"render_controllers": ["controller.render.world_mob"],
+			"spawn_egg": {
+				"base_color": "#d6a42b",
+				"overlay_color": "#fff275"
+			}
+		}
+	}
+}

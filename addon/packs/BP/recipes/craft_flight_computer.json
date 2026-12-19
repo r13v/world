@@ -1,0 +1,21 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "world:craft_flight_computer"
+		},
+		"tags": ["crafting_table"],
+		"pattern": ["IGI", "RCR", "III"],
+		"key": {
+			"I": { "item": "minecraft:iron_ingot" },
+			"G": { "item": "minecraft:glass" },
+			"R": { "item": "minecraft:redstone" },
+			"C": { "item": "minecraft:compass" }
+		},
+		"result": {
+			"item": "world:flight_computer",
+			"count": 1
+		},
+		"unlock": [{ "item": "minecraft:iron_ingot" }]
+	}
+}

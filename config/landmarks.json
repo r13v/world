@@ -79,6 +79,22 @@
 			"lat": 0,
 			"lon": 0,
 			"kind": "mars_base"
+		},
+		{
+			"id": "venus_base",
+			"name": "Venera Dome (Venus)",
+			"planetId": "venus",
+			"lat": 0,
+			"lon": 0,
+			"kind": "venus_base"
+		},
+		{
+			"id": "jupiter_station",
+			"name": "Cloud City Station (Jupiter)",
+			"planetId": "jupiter",
+			"lat": 0,
+			"lon": 0,
+			"kind": "jupiter_station"
 		}
 	]
 }

@@ -1,0 +1,20 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "world:craft_space_helmet"
+		},
+		"tags": ["crafting_table"],
+		"pattern": ["III", "IGI", "N N"],
+		"key": {
+			"I": { "item": "minecraft:iron_ingot" },
+			"G": { "item": "minecraft:glass" },
+			"N": { "item": "minecraft:gold_ingot" }
+		},
+		"result": {
+			"item": "world:space_helmet",
+			"count": 1
+		},
+		"unlock": [{ "item": "minecraft:iron_ingot" }]
+	}
+}

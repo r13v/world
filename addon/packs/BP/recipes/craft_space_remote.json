@@ -1,0 +1,20 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "world:craft_space_remote"
+		},
+		"tags": ["crafting_table"],
+		"pattern": ["IRI", "ICI", "III"],
+		"key": {
+			"I": { "item": "minecraft:iron_ingot" },
+			"R": { "item": "minecraft:redstone" },
+			"C": { "item": "minecraft:compass" }
+		},
+		"result": {
+			"item": "world:space_remote",
+			"count": 1
+		},
+		"unlock": [{ "item": "minecraft:compass" }]
+	}
+}

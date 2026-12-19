@@ -1,0 +1,142 @@
+import assert from "node:assert/strict"
+import { readdirSync, readFileSync } from "node:fs"
+import path from "node:path"
+import { describe, it } from "node:test"
+import type { PlanetsConfig } from "./types.ts"
+
+const ROOT = process.cwd()
+const BP_DIR = path.join(ROOT, "addon", "packs", "BP")
+const RP_DIR = path.join(ROOT, "addon", "packs", "RP")
+
+function readJson<T>(filePath: string): T {
+	return JSON.parse(readFileSync(filePath, "utf8")) as T
+}
+
+describe("Bedrock pack cross-file contracts", () => {
+	it("aligns every planet orbit entity scale with config/planets.json radius / 10", () => {
+		const cfg = readJson<PlanetsConfig>(
+			path.join(ROOT, "config", "planets.json"),
+		)
+		const entityDir = path.join(BP_DIR, "entities")
+		const entitiesById = new Map<
+			string,
+			{ scale?: number; spawnable?: boolean }
+		>()
+
+		for (const name of readdirSync(entityDir)) {
+			if (!name.endsWith(".json")) {
+				continue
+			}
+			const parsed = readJson<{
+				"minecraft:entity": {
+					description: { identifier: string; is_spawnable?: boolean }
+					components?: { "minecraft:scale"?: { value: number } }
+				}
+			}>(path.join(entityDir, name))
+			const entity = parsed["minecraft:entity"]
+			entitiesById.set(entity.description.identifier, {
+				scale: entity.components?.["minecraft:scale"]?.value,
+				spawnable: entity.description.is_spawnable,
+			})
+		}
+
+		for (const planet of cfg.planets) {
+			const entry = entitiesById.get(planet.orbit.entityId)
+			assert.ok(entry, `Missing BP entity for ${planet.orbit.entityId}`)
+			const expectedScale = planet.orbit.radius / 10
+			assert.ok(
+				entry.scale !== undefined &&
+					Math.abs(entry.scale - expectedScale) < 1e-6,
+				`${planet.orbit.entityId} scale=${entry.scale} must match radius/10=${expectedScale}`,
+			)
+		}
+	})
+
+	it("ensures every shaped recipe output count fits within custom item max_stack_size", () => {
+		const itemsDir = path.join(BP_DIR, "items")
+		const stackSizes = new Map<string, number>()
+
+		for (const name of readdirSync(itemsDir)) {
+			if (!name.endsWith(".json")) {
+				continue
+			}
+			const parsed = readJson<{
+				"minecraft:item": {
+					description: { identifier: string }
+					components?: { "minecraft:max_stack_size"?: number }
+				}
+			}>(path.join(itemsDir, name))
+			const item = parsed["minecraft:item"]
+			stackSizes.set(
+				item.description.identifier,
+				item.components?.["minecraft:max_stack_size"] ?? 64,
+			)
+		}
+
+		const recipesDir = path.join(BP_DIR, "recipes")
+		for (const name of readdirSync(recipesDir)) {
+			if (!name.endsWith(".json")) {
+				continue
+			}
+			const parsed = readJson<{
+				"minecraft:recipe_shaped"?: {
+					result: { item: string; count?: number }
+				}
+			}>(path.join(recipesDir, name))
+			const shaped = parsed["minecraft:recipe_shaped"]
+			if (!shaped) {
+				continue
+			}
+			const maxStack = stackSizes.get(shaped.result.item)
+			if (maxStack !== undefined) {
+				const count = shaped.result.count ?? 1
+				assert.ok(
+					count <= maxStack,
+					`Recipe ${name} outputs ${count}x ${shaped.result.item} exceeding max_stack_size=${maxStack}`,
+				)
+			}
+		}
+	})
+
+	it("requires minecraft:despawn on every mob entity", () => {
+		const entityDir = path.join(BP_DIR, "entities")
+		for (const name of readdirSync(entityDir)) {
+			if (!name.endsWith(".json")) {
+				continue
+			}
+			const parsed = readJson<{
+				"minecraft:entity": {
+					description: { identifier: string }
+					components?: Record<string, unknown> & {
+						"minecraft:type_family"?: { family?: string[] }
+					}
+				}
+			}>(path.join(entityDir, name))
+			const entity = parsed["minecraft:entity"]
+			const families = entity.components?.["minecraft:type_family"]?.family
+			if (!families?.includes("mob")) {
+				continue
+			}
+			assert.ok(
+				entity.components && "minecraft:despawn" in entity.components,
+				`Mob entity ${entity.description.identifier} must declare minecraft:despawn`,
+			)
+		}
+	})
+
+	it("uses string arrays for textures in RP atlas JSON files", () => {
+		for (const atlas of ["item_texture.json", "terrain_texture.json"]) {
+			const parsed = readJson<{
+				texture_data: Record<string, { textures: unknown }>
+			}>(path.join(RP_DIR, "textures", atlas))
+			for (const [key, def] of Object.entries(parsed.texture_data)) {
+				assert.ok(
+					Array.isArray(def.textures) &&
+						def.textures.length > 0 &&
+						def.textures.every((t) => typeof t === "string"),
+					`${atlas} texture_data.${key}.textures must be a non-empty string array`,
+				)
+			}
+		}
+	})
+})

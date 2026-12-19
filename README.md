@@ -36,8 +36,8 @@
 ```bash
 mise tasks                  # список всех задач проекта
 mise run verify             # полная проверка: tsc + Biome + Knip + тесты TS/Go + golangci-lint + mct validate
-mise run worldgen:earth     # сборка полной Земли (8 достопримечательностей) + Луна + Марс -> dist/worlds/earth-moon-mars.mcworld
-mise run worldgen:polygon   # сборка компактного тестового мира -> dist/worlds/polygon-japan-moon.mcworld
+mise run hooks:install      # установка git pre-commit хука (typecheck + Biome + Knip + golangci-lint)
+mise run worldgen:earth     # сборка 5 планет (Земля + Луна + Марс + Венера + Юпитер) -> dist/worlds/earth-moon-mars.mcworld
 mise run addon:deploy       # сборка и копирование BP/RP в локальный Bedrock
 mise run check:changed      # быстрая проверка Biome по изменённым файлам
 mise run check:fix          # автоисправление форматирования и импортов через Biome

@@ -10,6 +10,18 @@
 		},
 		"world_space_helmet": {
 			"textures": ["textures/items/space_helmet"]
+		},
+		"world_space_remote": {
+			"textures": ["textures/items/space_remote"]
+		},
+		"world_titanium_ingot": {
+			"textures": ["textures/items/titanium_ingot"]
+		},
+		"world_mars_crystal": {
+			"textures": ["textures/items/mars_crystal"]
+		},
+		"world_sulfur_crystal": {
+			"textures": ["textures/items/sulfur_crystal"]
 		}
 	}
 }

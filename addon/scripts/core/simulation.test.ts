@@ -28,13 +28,17 @@ const REAL_CONFIG = JSON.parse(
 ) as PlanetsConfig
 
 describe("PlanetRegistry validation", () => {
-	it("loads real config/planets.json with Earth, Moon, and Mars without error", () => {
+	it("loads real config/planets.json with all 5 planets without error", () => {
 		const registry = new PlanetRegistry(REAL_CONFIG)
-		assert.equal(registry.all().length, 3)
+		assert.equal(registry.all().length, 5)
 		assert.equal(registry.getById("earth")?.dimensionId, "minecraft:overworld")
 		assert.equal(registry.getById("moon")?.dimensionId, "world:moon")
 		assert.equal(registry.getById("mars")?.dimensionId, "world:mars")
 		assert.equal(registry.getById("mars")?.fogId, "world:mars_fog")
+		assert.equal(registry.getById("venus")?.dimensionId, "world:venus")
+		assert.equal(registry.getById("venus")?.fogId, "world:venus_fog")
+		assert.equal(registry.getById("jupiter")?.dimensionId, "world:jupiter")
+		assert.equal(registry.getById("jupiter")?.gravity, 2.5)
 	})
 
 	it("rejects invalid captureRadius <= radius", () => {
@@ -327,6 +331,7 @@ describe("ECS rocket launch, transitions, and planetary physics", () => {
 			hasSuit: false,
 			suffocating: false,
 			suffocationTickAccum: 0,
+			heatTickAccum: 0,
 		})
 		ecs.set(player, Telemetry, {
 			hudCooldownSeconds: 0,
@@ -356,6 +361,52 @@ describe("ECS rocket launch, transitions, and planetary physics", () => {
 		assert.equal(
 			effects.some((e) => e.kind === "suffocation-damage"),
 			false,
+		)
+	})
+
+	it("emits Venus heat hazard without suit and Jupiter 2.5g heavy gravity", () => {
+		const registry = new PlanetRegistry(REAL_CONFIG)
+		const effects: EngineEffect[] = []
+		const ecs = new EcsWorld()
+		ecs.addSystem(createPhysicsSystem(registry, effects))
+
+		const player = ecs.createEntity()
+		ecs.set(player, Location, {
+			dimensionId: "world:venus",
+			pos: { x: 0, y: 100, z: 0 },
+		})
+		ecs.set(player, Atmosphere, {
+			oxygen: 100,
+			maxOxygen: 100,
+			hasSuit: false,
+			suffocating: false,
+			suffocationTickAccum: 0,
+			heatTickAccum: 0,
+		})
+
+		ecs.tick(1.0)
+		assert.ok(effects.some((e) => e.kind === "ambient-heat-damage"))
+
+		// Suit shields from Venus ambient heat
+		effects.length = 0
+		const atmo = ecs.get(player, Atmosphere)
+		assert.ok(atmo)
+		atmo.hasSuit = true
+		ecs.tick(1.0)
+		assert.equal(
+			effects.some((e) => e.kind === "ambient-heat-damage"),
+			false,
+		)
+
+		// Jupiter emits heavy gravity (2.5g)
+		effects.length = 0
+		ecs.set(player, Location, {
+			dimensionId: "world:jupiter",
+			pos: { x: 0, y: 116, z: 0 },
+		})
+		ecs.tick(0.1)
+		assert.ok(
+			effects.some((e) => e.kind === "apply-gravity" && e.gravityScale === 2.5),
 		)
 	})
 })

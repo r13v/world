@@ -1,0 +1,21 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "world:craft_rocket_placer"
+		},
+		"tags": ["crafting_table"],
+		"pattern": [" I ", "IFI", "BRB"],
+		"key": {
+			"I": { "item": "minecraft:iron_block" },
+			"F": { "item": "world:flight_computer" },
+			"B": { "item": "minecraft:blast_furnace" },
+			"R": { "item": "minecraft:redstone_block" }
+		},
+		"result": {
+			"item": "world:rocket_placer",
+			"count": 1
+		},
+		"unlock": [{ "item": "world:flight_computer" }]
+	}
+}

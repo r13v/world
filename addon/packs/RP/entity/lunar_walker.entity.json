@@ -1,0 +1,22 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "world:lunar_walker",
+			"materials": {
+				"default": "entity_alphatest"
+			},
+			"textures": {
+				"default": "textures/entity/lunar_walker"
+			},
+			"geometry": {
+				"default": "geometry.world_lunar_walker"
+			},
+			"render_controllers": ["controller.render.world_mob"],
+			"spawn_egg": {
+				"base_color": "#8e9bb2",
+				"overlay_color": "#45e6ff"
+			}
+		}
+	}
+}

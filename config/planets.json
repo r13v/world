@@ -1,6 +1,7 @@
 {
 	"orbit": {
 		"dimensionId": "world:orbit",
+		"dimensionNumericId": 1001,
 		"spawn": { "x": 0, "y": 65, "z": 0 },
 		"fogId": "world:orbit_fog",
 		"fogUserId": "world_orbit"
@@ -30,6 +31,7 @@
 		{
 			"id": "moon",
 			"dimensionId": "world:moon",
+			"dimensionNumericId": 1000,
 			"bounds": { "minX": -128, "maxX": 128, "minZ": -128, "maxZ": 128 },
 			"geoBounds": {
 				"minLat": -90,
@@ -51,6 +53,7 @@
 		{
 			"id": "mars",
 			"dimensionId": "world:mars",
+			"dimensionNumericId": 1002,
 			"bounds": { "minX": -128, "maxX": 128, "minZ": -128, "maxZ": 128 },
 			"geoBounds": {
 				"minLat": -90,
@@ -68,6 +71,53 @@
 				"center": { "x": -44, "y": 74, "z": 22 },
 				"radius": 10,
 				"captureRadius": 15
+			}
+		},
+		{
+			"id": "venus",
+			"dimensionId": "world:venus",
+			"dimensionNumericId": 1003,
+			"bounds": { "minX": -128, "maxX": 128, "minZ": -128, "maxZ": 128 },
+			"geoBounds": {
+				"minLat": -90,
+				"maxLat": 90,
+				"minLon": -180,
+				"maxLon": 180
+			},
+			"atmosphereTopY": 250,
+			"landingY": 108,
+			"gravity": 0.9,
+			"breathable": false,
+			"ambientDamagePerSecond": 1.0,
+			"fogId": "world:venus_fog",
+			"orbit": {
+				"entityId": "world:planet_venus",
+				"center": { "x": -34, "y": 66, "z": -28 },
+				"radius": 13,
+				"captureRadius": 18
+			}
+		},
+		{
+			"id": "jupiter",
+			"dimensionId": "world:jupiter",
+			"dimensionNumericId": 1004,
+			"bounds": { "minX": -128, "maxX": 128, "minZ": -128, "maxZ": 128 },
+			"geoBounds": {
+				"minLat": -90,
+				"maxLat": 90,
+				"minLon": -180,
+				"maxLon": 180
+			},
+			"atmosphereTopY": 280,
+			"landingY": 116,
+			"gravity": 2.5,
+			"breathable": false,
+			"fogId": "world:jupiter_fog",
+			"orbit": {
+				"entityId": "world:planet_jupiter",
+				"center": { "x": 46, "y": 74, "z": -38 },
+				"radius": 22,
+				"captureRadius": 28
 			}
 		}
 	]

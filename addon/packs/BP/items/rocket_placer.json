@@ -8,7 +8,7 @@
 			}
 		},
 		"components": {
-			"minecraft:max_stack_size": 1,
+			"minecraft:max_stack_size": 16,
 			"minecraft:icon": "world_rocket_placer",
 			"minecraft:display_name": {
 				"value": "item.world:rocket_placer.name"

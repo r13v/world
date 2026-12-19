@@ -23,6 +23,7 @@
 		"@biomejs/biome": "2.6.11",
 		"@minecraft/creator-tools": "0.23.1",
 		"@minecraft/server": "2.11.0",
+		"@minecraft/server-ui": "2.3.0",
 		"@types/node": "26.6.12",
 		"esbuild": "0.28.2",
 		"knip": "6.57.0",

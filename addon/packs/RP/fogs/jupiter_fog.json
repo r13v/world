@@ -1,0 +1,16 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:fog_settings": {
+		"description": {
+			"identifier": "world:jupiter_fog"
+		},
+		"distance": {
+			"air": {
+				"fog_start": 0.25,
+				"fog_end": 0.88,
+				"fog_color": "#d4844a",
+				"render_distance_type": "render"
+			}
+		}
+	}
+}

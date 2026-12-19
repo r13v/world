@@ -42,23 +42,25 @@ type OrbitBodyConfig struct {
 
 // PlanetDefinition describes a single planet shared between Add-On and worldgen.
 type PlanetDefinition struct {
-	ID             string          `json:"id"`
-	DimensionID    string          `json:"dimensionId"`
-	Bounds         PlanetBounds    `json:"bounds"`
-	GeoBounds      GeoBounds       `json:"geoBounds"`
-	AtmosphereTopY float64         `json:"atmosphereTopY"`
-	LandingY       float64         `json:"landingY"`
-	Gravity        float64         `json:"gravity"`
-	Breathable     bool            `json:"breathable"`
-	Orbit          OrbitBodyConfig `json:"orbit"`
+	ID                 string          `json:"id"`
+	DimensionID        string          `json:"dimensionId"`
+	DimensionNumericID int32           `json:"dimensionNumericId,omitempty"`
+	Bounds             PlanetBounds    `json:"bounds"`
+	GeoBounds          GeoBounds       `json:"geoBounds"`
+	AtmosphereTopY     float64         `json:"atmosphereTopY"`
+	LandingY           float64         `json:"landingY"`
+	Gravity            float64         `json:"gravity"`
+	Breathable         bool            `json:"breathable"`
+	Orbit              OrbitBodyConfig `json:"orbit"`
 }
 
 // OrbitDimensionConfig describes the Orbit dimension settings.
 type OrbitDimensionConfig struct {
-	DimensionID string `json:"dimensionId"`
-	Spawn       Vec3   `json:"spawn"`
-	FogID       string `json:"fogId"`
-	FogUserID   string `json:"fogUserId"`
+	DimensionID        string `json:"dimensionId"`
+	DimensionNumericID int32  `json:"dimensionNumericId,omitempty"`
+	Spawn              Vec3   `json:"spawn"`
+	FogID              string `json:"fogId"`
+	FogUserID          string `json:"fogUserId"`
 }
 
 // PlanetsConfig mirrors config/planets.json.

@@ -1,0 +1,16 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:fog_settings": {
+		"description": {
+			"identifier": "world:venus_fog"
+		},
+		"distance": {
+			"air": {
+				"fog_start": 0.15,
+				"fog_end": 0.72,
+				"fog_color": "#c9982c",
+				"render_distance_type": "render"
+			}
+		}
+	}
+}

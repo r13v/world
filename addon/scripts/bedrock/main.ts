@@ -48,8 +48,12 @@ import type {
 	PlanetsConfig,
 } from "../core/types.ts"
 
+import { tickPlanetaryMobSpawner } from "./mob-spawner.ts"
+import { openSpaceRemoteMenu, type SpaceRemoteDeps } from "./remote-ui.ts"
+
 const TICK_INTERVAL = 2 // 10 Hz (0.1s per tick)
 const TICK_DT_SECONDS = TICK_INTERVAL / 20
+const MOB_SPAWN_INTERVAL = 80 // 4s per check
 const PAD_RADIUS = 2
 const MAX_CHUNK_WAIT_TICKS = 40
 
@@ -57,6 +61,8 @@ const ROCKET_ENTITY_ID = "world:rocket"
 const ROCKET_PLACER_ITEM_ID = "world:rocket_placer"
 const FLIGHT_COMPUTER_ITEM_ID = "world:flight_computer"
 const SPACE_HELMET_ITEM_ID = "world:space_helmet"
+const SPACE_REMOTE_ITEM_ID = "world:space_remote"
+const REMOTE_GRANTED_PROP = "world:remote_granted"
 const ORBIT_NUDGE_DISTANCE = 8
 
 const registry = new PlanetRegistry(rawPlanetsConfig as PlanetsConfig)
@@ -121,6 +127,7 @@ function ensurePlayerEntity(player: Player): EntityId {
 		hasSuit: false,
 		suffocating: false,
 		suffocationTickAccum: 0,
+		heatTickAccum: 0,
 	})
 	ecs.set(entityId, Vehicle, {
 		ridingRocket: false,
@@ -244,9 +251,10 @@ function landOnSurfaceOrPad(
 		}
 
 		system.clearRun(intervalId)
+		let landingPadY = padY
 		if (!forcePad) {
 			const topBlock = dimension.getTopmostBlock({ x: padX, z: padZ })
-			if (topBlock) {
+			if (topBlock && !topBlock.isLiquid) {
 				player.teleport(
 					{ x: padX + 0.5, y: topBlock.location.y + 1.5, z: padZ + 0.5 },
 					{ dimension },
@@ -254,17 +262,20 @@ function landOnSurfaceOrPad(
 				onReady?.()
 				return
 			}
+			if (topBlock?.isLiquid) {
+				landingPadY = topBlock.location.y + 1
+			}
 		}
 
 		for (let dx = -PAD_RADIUS; dx <= PAD_RADIUS; dx += 1) {
 			for (let dz = -PAD_RADIUS; dz <= PAD_RADIUS; dz += 1) {
 				dimension
-					.getBlock({ x: padX + dx, y: padY, z: padZ + dz })
+					.getBlock({ x: padX + dx, y: landingPadY, z: padZ + dz })
 					?.setType(fallbackBlockId)
 			}
 		}
 		player.teleport(
-			{ x: padX + 0.5, y: padY + 1.5, z: padZ + 0.5 },
+			{ x: padX + 0.5, y: landingPadY + 1.5, z: padZ + 0.5 },
 			{ dimension },
 		)
 		onReady?.()
@@ -291,16 +302,37 @@ function executeEffect(effect: EngineEffect): void {
 			}
 			return
 		}
-		case "apply-gravity":
-			player.addEffect("slow_falling", 15, {
-				amplifier: 0,
-				showParticles: false,
-			})
-			player.addEffect("jump_boost", 15, {
-				amplifier: 2,
-				showParticles: false,
-			})
+		case "apply-gravity": {
+			if (effect.gravityScale < 0.99) {
+				let jumpAmp = 0
+				if (effect.gravityScale <= 0.25) {
+					jumpAmp = 2
+				} else if (effect.gravityScale <= 0.6) {
+					jumpAmp = 1
+				}
+				player.addEffect("slow_falling", 15, {
+					amplifier: 0,
+					showParticles: false,
+				})
+				player.addEffect("jump_boost", 15, {
+					amplifier: jumpAmp,
+					showParticles: false,
+				})
+			} else if (effect.gravityScale > 1.2) {
+				const mode = player.getGameMode()
+				if (mode !== GameMode.Creative && mode !== GameMode.Spectator) {
+					player.addEffect("slowness", 15, {
+						amplifier: 1,
+						showParticles: false,
+					})
+					const vel = player.getVelocity()
+					if (vel.y > 0.15) {
+						player.applyImpulse({ x: 0, y: -0.18, z: 0 })
+					}
+				}
+			}
 			return
+		}
 		case "oxygen-alert":
 			player.sendMessage(
 				"[world] WARNING: No oxygen — equip Space Suit Helmet!",
@@ -309,6 +341,11 @@ function executeEffect(effect: EngineEffect): void {
 		case "suffocation-damage":
 			player.applyDamage(effect.amount, {
 				cause: EntityDamageCause.suffocation,
+			})
+			return
+		case "ambient-heat-damage":
+			player.applyDamage(effect.amount, {
+				cause: EntityDamageCause.fire,
 			})
 			return
 		case "hud-update":
@@ -528,6 +565,125 @@ function handleDiag(origin: CustomCommandOrigin): CustomCommandResult {
 	}
 }
 
+function deployRocketForPlayer(player: Player): void {
+	if (registry.isOrbitDimension(player.dimension.id)) {
+		player.sendMessage("[world] Cannot deploy a ground rocket in Orbit.")
+		return
+	}
+	const loc = player.location
+	const dir = player.getViewDirection()
+	const spawnPos: Vector3 = {
+		x: loc.x + dir.x * 3,
+		y: loc.y,
+		z: loc.z + dir.z * 3,
+	}
+	try {
+		player.dimension.spawnEntity(ROCKET_ENTITY_ID, spawnPos)
+		player.sendMessage(
+			"[world] Rocket deployed! Interact to board, then use Flight Computer or /world:launch.",
+		)
+	} catch (err) {
+		player.sendMessage(`[world] ERROR deploying rocket: ${formatError(err)}`)
+	}
+}
+
+function grantSpaceKitToPlayer(player: Player): void {
+	const inv = player.getComponent("minecraft:inventory")
+	const container = inv?.container
+	if (!container) {
+		player.sendMessage("[world] ERROR: player inventory unavailable.")
+		return
+	}
+	container.addItem(new ItemStack(ROCKET_PLACER_ITEM_ID, 1))
+	container.addItem(new ItemStack(FLIGHT_COMPUTER_ITEM_ID, 1))
+	container.addItem(new ItemStack(SPACE_HELMET_ITEM_ID, 1))
+	container.addItem(new ItemStack(SPACE_REMOTE_ITEM_ID, 1))
+	player.sendMessage(
+		"[world] Granted Space Kit: Rocket, Flight Computer, Space Helmet, Navigation Remote.",
+	)
+}
+
+function defaultLandingIntent(
+	planetId: string,
+	geo?: { lat: number; lon: number },
+): FlightIntentComponent {
+	if (geo) {
+		return { targetPlanetId: planetId, landingGeo: geo }
+	}
+	if (planetId === "earth") {
+		return { targetPlanetId: planetId }
+	}
+	// Non-Earth planets have bases/stations anchored at (0, 0).
+	return { targetPlanetId: planetId, landingGeo: { lat: 0, lon: 0 } }
+}
+
+const remoteDeps: SpaceRemoteDeps = {
+	planets: registry.all(),
+	landmarks: Array.from(landmarksById.values()),
+	goOrbit: (player) => {
+		const entityId = ensurePlayerEntity(player)
+		ecs.set(entityId, FlightIntent, { forceOrbit: true })
+	},
+	landOnPlanet: (player, planetId, geo) => {
+		const entityId = ensurePlayerEntity(player)
+		ecs.set(entityId, FlightIntent, defaultLandingIntent(planetId, geo))
+	},
+	gotoLandmark: (player, landmarkId) => {
+		const lm = landmarksById.get(landmarkId)
+		if (!lm) {
+			player.sendMessage(`[world] Unknown landmark: ${landmarkId}`)
+			return
+		}
+		const entityId = ensurePlayerEntity(player)
+		ecs.set(entityId, FlightIntent, {
+			targetPlanetId: lm.planetId,
+			landingGeo: { lat: lm.lat, lon: lm.lon },
+		})
+		player.sendMessage(`[world] Travelling to ${lm.name}...`)
+	},
+	deployRocket: deployRocketForPlayer,
+	launchRocket: (player) => {
+		startRocketLaunch(player)
+	},
+	grantSpaceKit: grantSpaceKitToPlayer,
+	getStatus: (player) => {
+		const entityId = ensurePlayerEntity(player)
+		const body = ecs.get(entityId, BodyState)
+		const atmo = ecs.get(entityId, Atmosphere)
+		const vehicle = ecs.get(entityId, Vehicle)
+		const planet = registry.getByDimension(player.dimension.id)
+		const loc = player.location
+		let planetLabel = player.dimension.id
+		if (planet) {
+			planetLabel = planet.id.toUpperCase()
+		} else if (registry.isOrbitDimension(player.dimension.id)) {
+			planetLabel = "ORBIT"
+		}
+		return {
+			locationLabel: `${player.dimension.id} (${Math.round(loc.x)}, ${Math.round(loc.y)}, ${Math.round(loc.z)})`,
+			planetLabel,
+			gravityLabel: planet ? `${planet.gravity}g` : "0g",
+			geoLabel: body
+				? `${body.lastGeo.lat.toFixed(1)}, ${body.lastGeo.lon.toFixed(1)}`
+				: "n/a",
+			altitudeY: Math.round(loc.y),
+			oxygenPercent: Math.round(atmo?.oxygen ?? 100),
+			hasSuit: Boolean(atmo?.hasSuit),
+			ridingRocket: Boolean(vehicle?.ridingRocket),
+		}
+	},
+}
+
+function triggerSpaceRemote(player: Player): void {
+	openSpaceRemoteMenu(player, remoteDeps).catch((err: unknown) => {
+		if (player.isValid) {
+			player.sendMessage(
+				`[world] ERROR opening Space Remote: ${formatError(err)}`,
+			)
+		}
+	})
+}
+
 function handleKit(origin: CustomCommandOrigin): CustomCommandResult {
 	const player = requirePlayer(origin)
 	if (!player) {
@@ -538,21 +694,9 @@ function handleKit(origin: CustomCommandOrigin): CustomCommandResult {
 	}
 
 	system.run(() => {
-		if (!player.isValid) {
-			return
+		if (player.isValid) {
+			grantSpaceKitToPlayer(player)
 		}
-		const inv = player.getComponent("minecraft:inventory")
-		const container = inv?.container
-		if (!container) {
-			player.sendMessage("[world] ERROR: player inventory unavailable.")
-			return
-		}
-		container.addItem(new ItemStack(ROCKET_PLACER_ITEM_ID, 1))
-		container.addItem(new ItemStack(FLIGHT_COMPUTER_ITEM_ID, 1))
-		container.addItem(new ItemStack(SPACE_HELMET_ITEM_ID, 1))
-		player.sendMessage(
-			"[world] Granted Space Kit: Deployable Rocket, Flight Computer, Space Suit Helmet.",
-		)
 	})
 
 	return {
@@ -618,7 +762,7 @@ function handleLand(
 		}
 	}
 
-	let intent: FlightIntentComponent = { targetPlanetId: target.id }
+	let intent: FlightIntentComponent = defaultLandingIntent(target.id)
 	if (hasLat && hasLon) {
 		if (
 			typeof latRaw !== "number" ||
@@ -731,31 +875,47 @@ world.afterEvents.itemUse.subscribe((event) => {
 
 	const itemId = event.itemStack.typeId
 	if (itemId === ROCKET_PLACER_ITEM_ID) {
-		if (registry.isOrbitDimension(player.dimension.id)) {
-			player.sendMessage("[world] Cannot deploy a ground rocket in Orbit.")
-			return
-		}
-		const loc = player.location
-		const dir = player.getViewDirection()
-		const spawnPos: Vector3 = {
-			x: loc.x + dir.x * 3,
-			y: loc.y,
-			z: loc.z + dir.z * 3,
-		}
-		try {
-			player.dimension.spawnEntity(ROCKET_ENTITY_ID, spawnPos)
-			player.sendMessage(
-				"[world] Rocket deployed! Interact to board, then use Flight Computer or /world:launch.",
-			)
-		} catch (err) {
-			player.sendMessage(`[world] ERROR deploying rocket: ${formatError(err)}`)
-		}
+		deployRocketForPlayer(player)
 		return
 	}
 
 	if (itemId === FLIGHT_COMPUTER_ITEM_ID) {
 		handleFlightComputerUse(player)
+		return
 	}
+
+	if (itemId === SPACE_REMOTE_ITEM_ID) {
+		triggerSpaceRemote(player)
+	}
+})
+
+world.afterEvents.playerSpawn.subscribe((event) => {
+	if (!event.initialSpawn) {
+		return
+	}
+	const player = event.player
+	if (!player.isValid || player.getDynamicProperty(REMOTE_GRANTED_PROP)) {
+		return
+	}
+	const inv = player.getComponent("minecraft:inventory")
+	const container = inv?.container
+	if (!container) {
+		return
+	}
+	let alreadyHasRemote = false
+	for (let i = 0; i < container.size; i += 1) {
+		if (container.getItem(i)?.typeId === SPACE_REMOTE_ITEM_ID) {
+			alreadyHasRemote = true
+			break
+		}
+	}
+	if (!alreadyHasRemote) {
+		container.addItem(new ItemStack(SPACE_REMOTE_ITEM_ID, 1))
+		player.sendMessage(
+			"[world] Welcome! Use your Space Navigation Remote to travel between Earth, Moon, Mars, Venus, Jupiter & Orbit.",
+		)
+	}
+	player.setDynamicProperty(REMOTE_GRANTED_PROP, true)
 })
 
 world.afterEvents.playerLeave.subscribe((event) => {
@@ -800,13 +960,18 @@ system.runInterval(() => {
 
 	ecs.tick(TICK_DT_SECONDS)
 
-	while (effects.length > 0) {
-		const next = effects.shift()
+	for (let i = 0; i < effects.length; i += 1) {
+		const next = effects[i]
 		if (next) {
 			executeEffect(next)
 		}
 	}
+	effects.length = 0
 }, TICK_INTERVAL)
+
+system.runInterval(() => {
+	tickPlanetaryMobSpawner()
+}, MOB_SPAWN_INTERVAL)
 
 system.beforeEvents.startup.subscribe((event) => {
 	const registryCmd = event.customCommandRegistry
@@ -824,7 +989,8 @@ system.beforeEvents.startup.subscribe((event) => {
 	registryCmd.registerCommand(
 		{
 			name: "world:kit",
-			description: "Grant Rocket, Flight Computer, and Space Suit Helmet",
+			description:
+				"Grant Rocket, Flight Computer, Space Suit Helmet, and Navigation Remote",
 			permissionLevel: CommandPermissionLevel.Any,
 			cheatsRequired: false,
 		},
@@ -869,41 +1035,56 @@ system.beforeEvents.startup.subscribe((event) => {
 			queueIntent(origin, { forceOrbit: true }, "Entering orbit via ECS..."),
 	)
 
-	registryCmd.registerCommand(
-		{
-			name: "world:moon",
-			description: "Land on Moon via ECS transition",
-			permissionLevel: CommandPermissionLevel.Any,
-			cheatsRequired: false,
-		},
-		(origin) =>
-			queueIntent(
-				origin,
-				{ targetPlanetId: "moon" },
-				"Landing on Moon via ECS...",
-			),
-	)
+	for (const planet of registry.all()) {
+		const planetId = planet.id
+		const label = planetId.charAt(0).toUpperCase() + planetId.slice(1)
+		registryCmd.registerCommand(
+			{
+				name: `world:${planetId}`,
+				description: `Land on ${label} via ECS transition`,
+				permissionLevel: CommandPermissionLevel.Any,
+				cheatsRequired: false,
+			},
+			(origin) =>
+				queueIntent(
+					origin,
+					defaultLandingIntent(planetId),
+					`Landing on ${label} via ECS...`,
+				),
+		)
+	}
 
 	registryCmd.registerCommand(
 		{
-			name: "world:mars",
-			description: "Land on Mars via ECS transition",
+			name: "world:remote",
+			description: "Open the Space Navigation Remote UI",
 			permissionLevel: CommandPermissionLevel.Any,
 			cheatsRequired: false,
 		},
-		(origin) =>
-			queueIntent(
-				origin,
-				{ targetPlanetId: "mars" },
-				"Landing on Mars via ECS...",
-			),
+		(origin) => {
+			const player = requirePlayer(origin)
+			if (!player) {
+				return {
+					status: CustomCommandStatus.Failure,
+					message: "Run this command as a player.",
+				}
+			}
+			system.run(() => {
+				if (player.isValid) {
+					triggerSpaceRemote(player)
+				}
+			})
+			return {
+				status: CustomCommandStatus.Success,
+				message: "Opening Space Navigation Remote...",
+			}
+		},
 	)
 
 	registryCmd.registerCommand(
 		{
 			name: "world:goto",
-			description:
-				"Travel to a landmark (paris, giza, newyork, tokyo, rio, sydney, moscow, everest, moon_base, mars_base)",
+			description: `Travel to a landmark (${Array.from(landmarksById.keys()).join(", ")})`,
 			permissionLevel: CommandPermissionLevel.Any,
 			cheatsRequired: false,
 			mandatoryParameters: [
@@ -911,21 +1092,6 @@ system.beforeEvents.startup.subscribe((event) => {
 			],
 		},
 		handleGoto,
-	)
-
-	registryCmd.registerCommand(
-		{
-			name: "world:earth",
-			description: "Land on Earth via ECS transition",
-			permissionLevel: CommandPermissionLevel.Any,
-			cheatsRequired: false,
-		},
-		(origin) =>
-			queueIntent(
-				origin,
-				{ targetPlanetId: "earth" },
-				"Landing on Earth via ECS...",
-			),
 	)
 
 	registryCmd.registerCommand(

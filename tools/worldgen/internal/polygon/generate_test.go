@@ -8,6 +8,7 @@ import (
 
 	"github.com/df-mc/dragonfly/server/block"
 	"github.com/df-mc/dragonfly/server/world"
+	"github.com/df-mc/dragonfly/server/world/chunk"
 	"github.com/df-mc/dragonfly/server/world/mcdb"
 	"github.com/df-mc/goleveldb/leveldb"
 	"github.com/df-mc/goleveldb/leveldb/opt"
@@ -34,10 +35,11 @@ func TestGenerateEarthMoonMarsAndCustomDimensions(t *testing.T) {
 
 	cfg := &config.PlanetsConfig{
 		Orbit: config.OrbitDimensionConfig{
-			DimensionID: "world:orbit",
-			Spawn:       config.Vec3{X: 0, Y: 65, Z: 0},
-			FogID:       "world:orbit_fog",
-			FogUserID:   "world_orbit",
+			DimensionID:        "world:orbit",
+			DimensionNumericID: OrbitDimID,
+			Spawn:              config.Vec3{X: 0, Y: 65, Z: 0},
+			FogID:              "world:orbit_fog",
+			FogUserID:          "world_orbit",
 		},
 		Planets: []config.PlanetDefinition{
 			{
@@ -47,16 +49,32 @@ func TestGenerateEarthMoonMarsAndCustomDimensions(t *testing.T) {
 				GeoBounds:   config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
 			},
 			{
-				ID:          "moon",
-				DimensionID: "world:moon",
-				Bounds:      config.PlanetBounds{MinX: -16, MaxX: 16, MinZ: -16, MaxZ: 16},
-				GeoBounds:   config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
+				ID:                 "moon",
+				DimensionID:        "world:moon",
+				DimensionNumericID: MoonDimID,
+				Bounds:             config.PlanetBounds{MinX: -16, MaxX: 16, MinZ: -16, MaxZ: 16},
+				GeoBounds:          config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
 			},
 			{
-				ID:          "mars",
-				DimensionID: "world:mars",
-				Bounds:      config.PlanetBounds{MinX: -16, MaxX: 16, MinZ: -16, MaxZ: 16},
-				GeoBounds:   config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
+				ID:                 "mars",
+				DimensionID:        "world:mars",
+				DimensionNumericID: MarsDimID,
+				Bounds:             config.PlanetBounds{MinX: -16, MaxX: 16, MinZ: -16, MaxZ: 16},
+				GeoBounds:          config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
+			},
+			{
+				ID:                 "venus",
+				DimensionID:        "world:venus",
+				DimensionNumericID: VenusDimID,
+				Bounds:             config.PlanetBounds{MinX: -16, MaxX: 16, MinZ: -16, MaxZ: 16},
+				GeoBounds:          config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
+			},
+			{
+				ID:                 "jupiter",
+				DimensionID:        "world:jupiter",
+				DimensionNumericID: JupiterDimID,
+				Bounds:             config.PlanetBounds{MinX: -16, MaxX: 16, MinZ: -16, MaxZ: 16},
+				GeoBounds:          config.GeoBounds{MinLat: -90, MaxLat: 90, MinLon: -180, MaxLon: 180},
 			},
 		},
 	}
@@ -67,7 +85,7 @@ func TestGenerateEarthMoonMarsAndCustomDimensions(t *testing.T) {
 	}
 
 	err := Generate(Options{
-		WorldName:       "M5 Offline Test",
+		WorldName:       "M6 Offline Test",
 		WorldDir:        worldDir,
 		OutputZip:       outZip,
 		PreviewPNG:      previewPNG,
@@ -86,6 +104,23 @@ func TestGenerateEarthMoonMarsAndCustomDimensions(t *testing.T) {
 	}
 
 	seaLanternRID := world.BlockRuntimeID(block.SeaLantern{})
+	lunarOreRID := world.BlockRuntimeID(lunarTitaniumBlock)
+	marsOreRID := world.BlockRuntimeID(marsCrimsonBlock)
+	venusOreRID := world.BlockRuntimeID(venusSulfurBlock)
+
+	countRID := func(c *chunk.Chunk, target uint32) int {
+		count := 0
+		for lx := range uint8(16) {
+			for lz := range uint8(16) {
+				for y := int16(50); y <= int16(100); y++ {
+					if c.Block(lx, y, lz, 0) == target {
+						count++
+					}
+				}
+			}
+		}
+		return count
+	}
 
 	// Verify Eiffel Tower beacon on Earth.
 	earth, _ := cfg.PlanetByID("earth")
@@ -104,29 +139,75 @@ func TestGenerateEarthMoonMarsAndCustomDimensions(t *testing.T) {
 		t.Fatalf("Eiffel Tower beacon mismatch: got %d want sea_lantern (%d)", got, seaLanternRID)
 	}
 
-	// Verify Moon custom dimension chunk (0, 0).
-	moonCol, err := db.LoadColumn(world.ChunkPos{0, 0}, moonDimInstance)
+	// Verify Moon custom dimension chunk (0, 0) + lunar titanium ore veins.
+	moonDim, ok := world.DimensionByID(int(MoonDimID))
+	if !ok {
+		t.Fatalf("moon dimension %d not registered", MoonDimID)
+	}
+	moonCol, err := db.LoadColumn(world.ChunkPos{0, 0}, moonDim)
 	if err != nil {
 		t.Fatalf("load Moon chunk: %v", err)
 	}
 	if got := moonCol.Chunk.Block(0, MoonSurfaceY(0, 0)+2, 0, 0); got != seaLanternRID {
 		t.Fatalf("Moon base beacon mismatch: got %d want sea_lantern (%d)", got, seaLanternRID)
 	}
+	if countRID(moonCol.Chunk, lunarOreRID) == 0 {
+		t.Fatalf("expected custom %s veins in Moon chunk (0,0)", LunarTitaniumOreID)
+	}
 
-	// Verify Mars custom dimension chunk (0, 0) + Ares Outpost beacon.
-	marsCol, err := db.LoadColumn(world.ChunkPos{0, 0}, marsDimInstance)
+	// Verify Mars custom dimension chunk (0, 0) + Ares Outpost + crimson ore veins.
+	marsDim, ok := world.DimensionByID(int(MarsDimID))
+	if !ok {
+		t.Fatalf("mars dimension %d not registered", MarsDimID)
+	}
+	marsCol, err := db.LoadColumn(world.ChunkPos{0, 0}, marsDim)
 	if err != nil {
 		t.Fatalf("load Mars chunk: %v", err)
 	}
 	if got := marsCol.Chunk.Block(0, MarsSurfaceY(0, 0)+1, 0, 0); got != seaLanternRID {
 		t.Fatalf("Mars outpost beacon mismatch: got %d want sea_lantern (%d)", got, seaLanternRID)
 	}
+	if countRID(marsCol.Chunk, marsOreRID) == 0 {
+		t.Fatalf("expected custom %s veins in Mars chunk (0,0)", MarsCrimsonOreID)
+	}
+
+	// Verify Venus custom dimension chunk (0, 0) + Venera Dome + sulfur ore veins.
+	venusDim, ok := world.DimensionByID(int(VenusDimID))
+	if !ok {
+		t.Fatalf("venus dimension %d not registered", VenusDimID)
+	}
+	venusCol, err := db.LoadColumn(world.ChunkPos{0, 0}, venusDim)
+	if err != nil {
+		t.Fatalf("load Venus chunk: %v", err)
+	}
+	if got := venusCol.Chunk.Block(0, VenusSurfaceY(0, 0)+1, 0, 0); got != seaLanternRID {
+		t.Fatalf("Venus dome beacon mismatch: got %d want sea_lantern (%d)", got, seaLanternRID)
+	}
+	if countRID(venusCol.Chunk, venusOreRID) == 0 {
+		t.Fatalf("expected custom %s veins in Venus chunk (0,0)", VenusSulfurOreID)
+	}
+
+	// Verify Jupiter custom dimension chunk (0, 0) + flush Cloud City landing pad.
+	jupiterDim, ok := world.DimensionByID(int(JupiterDimID))
+	if !ok {
+		t.Fatalf("jupiter dimension %d not registered", JupiterDimID)
+	}
+	jupiterCol, err := db.LoadColumn(world.ChunkPos{0, 0}, jupiterDim)
+	if err != nil {
+		t.Fatalf("load Jupiter chunk: %v", err)
+	}
+	if got := jupiterCol.Chunk.Block(0, jupiterDeckY, 0, 0); got != seaLanternRID {
+		t.Fatalf("Jupiter Cloud City pad center mismatch: got %d want sea_lantern (%d)", got, seaLanternRID)
+	}
+	if got := jupiterCol.Chunk.Block(0, jupiterDeckY+1, 0, 0); got != world.BlockRuntimeID(block.Air{}) {
+		t.Fatalf("Jupiter Cloud City pad center must be clear air above deck, got rid=%d", got)
+	}
 
 	if err := db.Close(); err != nil {
 		t.Fatalf("close mcdb: %v", err)
 	}
 
-	// Verify DimensionNameIdTable NBT registers Moon (1000), Orbit (1001), and Mars (1002).
+	// Verify DimensionNameIdTable NBT registers Moon (1000), Orbit (1001), Mars (1002), Venus (1003), Jupiter (1004).
 	ldb, err := leveldb.OpenFile(filepath.Join(worldDir, "db"), &opt.Options{ReadOnly: true})
 	if err != nil {
 		t.Fatalf("open raw leveldb: %v", err)
@@ -145,7 +226,11 @@ func TestGenerateEarthMoonMarsAndCustomDimensions(t *testing.T) {
 	if !ok {
 		t.Fatalf("DimensionNameIdTable missing entries map: %#v", decoded)
 	}
-	if entries["world:moon"] != MoonDimID || entries["world:orbit"] != OrbitDimID || entries["world:mars"] != MarsDimID {
+	if entries["world:moon"] != MoonDimID ||
+		entries["world:orbit"] != OrbitDimID ||
+		entries["world:mars"] != MarsDimID ||
+		entries["world:venus"] != VenusDimID ||
+		entries["world:jupiter"] != JupiterDimID {
 		t.Fatalf("unexpected custom dimension IDs: %#v", entries)
 	}
 }

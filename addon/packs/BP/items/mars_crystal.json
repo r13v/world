@@ -1,0 +1,18 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:item": {
+		"description": {
+			"identifier": "world:mars_crystal",
+			"menu_category": {
+				"category": "items"
+			}
+		},
+		"components": {
+			"minecraft:max_stack_size": 64,
+			"minecraft:icon": "world_mars_crystal",
+			"minecraft:display_name": {
+				"value": "item.world:mars_crystal.name"
+			}
+		}
+	}
+}

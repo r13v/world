@@ -1,4 +1,4 @@
-// Package polygon generates multi-planet Bedrock LevelDB worlds (Earth + landmarks + Moon + Mars).
+// Package polygon generates multi-planet Bedrock LevelDB worlds (Earth + landmarks + Moon + Mars + Venus + Jupiter + custom ores).
 package polygon
 
 import (
@@ -67,28 +67,39 @@ type packRef struct {
 	Version [3]int `json:"version"`
 }
 
-type moonDimension struct{}
+type customDimension struct {
+	id              int32
+	waterEvaporates bool
+	weatherCycle    bool
+}
 
-func (moonDimension) Range() cube.Range                 { return cube.Range{-64, 319} }
-func (moonDimension) WaterEvaporates() bool             { return false }
-func (moonDimension) LavaSpreadDuration() time.Duration { return time.Second }
-func (moonDimension) WeatherCycle() bool                { return false }
-func (moonDimension) TimeCycle() bool                   { return true }
+func (customDimension) Range() cube.Range                 { return cube.Range{-64, 319} }
+func (d customDimension) WaterEvaporates() bool           { return d.waterEvaporates }
+func (customDimension) LavaSpreadDuration() time.Duration { return time.Second }
+func (d customDimension) WeatherCycle() bool              { return d.weatherCycle }
+func (customDimension) TimeCycle() bool                   { return true }
 
-var (
-	registerMoonOnce sync.Once
-	moonDimInstance  = moonDimension{}
-)
+var customDimsMu sync.Mutex
 
-func ensureMoonDimensionRegistered() error {
-	var regErr error
-	registerMoonOnce.Do(func() {
-		if _, ok := world.DimensionByID(int(MoonDimID)); ok {
-			return
-		}
-		regErr = world.RegisterDimension(int(MoonDimID), "world:moon", moonDimInstance)
-	})
-	return regErr
+func registerPlanetDimension(p *config.PlanetDefinition, waterEvaporates, weatherCycle bool) (world.Dimension, error) {
+	if p.DimensionNumericID < 1000 {
+		return nil, fmt.Errorf("planet %q dimension %q requires dimensionNumericId >= 1000", p.ID, p.DimensionID)
+	}
+	customDimsMu.Lock()
+	defer customDimsMu.Unlock()
+
+	if existing, ok := world.DimensionByID(int(p.DimensionNumericID)); ok {
+		return existing, nil
+	}
+	dim := customDimension{
+		id:              p.DimensionNumericID,
+		waterEvaporates: waterEvaporates,
+		weatherCycle:    weatherCycle,
+	}
+	if err := world.RegisterDimension(int(p.DimensionNumericID), p.DimensionID, dim); err != nil {
+		return nil, fmt.Errorf("register dimension %s (%d): %w", p.DimensionID, p.DimensionNumericID, err)
+	}
+	return dim, nil
 }
 
 // ElevationToBlockY maps real meters above/below sea level to Minecraft Y coordinates.
@@ -142,7 +153,7 @@ func MoonSurfaceY(x, z int) int16 {
 	return int16(val)
 }
 
-// Generate creates the Earth + Moon (+ Mars when configured) Bedrock world and packs .mcworld.
+// Generate creates the multi-planet Bedrock world (Earth, Moon, Mars, Venus, Jupiter + custom ores) and packs .mcworld.
 func Generate(opts Options) error {
 	if opts.WorldDir == "" {
 		return errors.New("world directory is required")
@@ -154,7 +165,7 @@ func Generate(opts Options) error {
 		return errors.New("earth DEM sampler is required")
 	}
 	if opts.WorldName == "" {
-		opts.WorldName = "World Planets: Earth, Moon & Mars"
+		opts.WorldName = "World Planets: Solar System"
 	}
 
 	earth, err := opts.Config.PlanetByID("earth")
@@ -166,13 +177,31 @@ func Generate(opts Options) error {
 		return err
 	}
 	mars, _ := opts.Config.PlanetByID("mars")
+	venus, _ := opts.Config.PlanetByID("venus")
+	jupiter, _ := opts.Config.PlanetByID("jupiter")
 
-	if err := ensureMoonDimensionRegistered(); err != nil {
-		return fmt.Errorf("register moon dimension: %w", err)
+	ensureCustomBlocksRegistered()
+	moonDim, err := registerPlanetDimension(moon, false, false)
+	if err != nil {
+		return err
 	}
+	var marsDim, venusDim, jupiterDim world.Dimension
 	if mars != nil {
-		if err := ensureMarsDimensionRegistered(); err != nil {
-			return fmt.Errorf("register mars dimension: %w", err)
+		marsDim, err = registerPlanetDimension(mars, true, false)
+		if err != nil {
+			return err
+		}
+	}
+	if venus != nil {
+		venusDim, err = registerPlanetDimension(venus, true, false)
+		if err != nil {
+			return err
+		}
+	}
+	if jupiter != nil {
+		jupiterDim, err = registerPlanetDimension(jupiter, false, true)
+		if err != nil {
+			return err
 		}
 	}
 
@@ -183,11 +212,12 @@ func Generate(opts Options) error {
 		return fmt.Errorf("create world dir: %w", err)
 	}
 
-	if err := writeWorldsToMCDB(opts, earth, moon, mars); err != nil {
+	dims := planetDims{moon: moonDim, mars: marsDim, venus: venusDim, jupiter: jupiterDim}
+	if err := writeWorldsToMCDB(opts, earth, moon, mars, venus, jupiter, dims); err != nil {
 		return err
 	}
 
-	if err := writeCustomDimensionTables(filepath.Join(opts.WorldDir, "db"), opts.Config, mars != nil); err != nil {
+	if err := writeCustomDimensionTables(filepath.Join(opts.WorldDir, "db"), opts.Config); err != nil {
 		return err
 	}
 
@@ -226,31 +256,38 @@ func Generate(opts Options) error {
 }
 
 type blockPalette struct {
-	bedrock      uint32
-	stone        uint32
-	andesite     uint32
-	cobblestone  uint32
-	gravel       uint32
-	dirt         uint32
-	grass        uint32
-	sand         uint32
-	redSand      uint32
-	sandstone    uint32
-	redSandstone uint32
-	orangeTerra  uint32
-	redTerra     uint32
-	snow         uint32
-	water        uint32
-	stoneBricks  uint32
-	bricks       uint32
-	gold         uint32
-	redConc      uint32
-	whiteConc    uint32
-	grayConc     uint32
-	cyanConc     uint32
-	blueConc     uint32
-	glass        uint32
-	seaLantern   uint32
+	bedrock          uint32
+	stone            uint32
+	andesite         uint32
+	cobblestone      uint32
+	gravel           uint32
+	dirt             uint32
+	grass            uint32
+	sand             uint32
+	redSand          uint32
+	sandstone        uint32
+	redSandstone     uint32
+	orangeTerra      uint32
+	redTerra         uint32
+	yellowTerra      uint32
+	basalt           uint32
+	blackstone       uint32
+	lava             uint32
+	snow             uint32
+	water            uint32
+	stoneBricks      uint32
+	bricks           uint32
+	gold             uint32
+	redConc          uint32
+	whiteConc        uint32
+	grayConc         uint32
+	cyanConc         uint32
+	blueConc         uint32
+	glass            uint32
+	seaLantern       uint32
+	lunarTitaniumOre uint32
+	marsCrimsonOre   uint32
+	venusSulfurOre   uint32
 }
 
 type biomePalette struct {
@@ -270,31 +307,38 @@ type biomePalette struct {
 
 func newBlockPalette() blockPalette {
 	return blockPalette{
-		bedrock:      world.BlockRuntimeID(block.Bedrock{}),
-		stone:        world.BlockRuntimeID(block.Stone{}),
-		andesite:     world.BlockRuntimeID(block.Andesite{}),
-		cobblestone:  world.BlockRuntimeID(block.Cobblestone{}),
-		gravel:       world.BlockRuntimeID(block.Gravel{}),
-		dirt:         world.BlockRuntimeID(block.Dirt{}),
-		grass:        world.BlockRuntimeID(block.Grass{}),
-		sand:         world.BlockRuntimeID(block.Sand{}),
-		redSand:      world.BlockRuntimeID(block.Sand{Red: true}),
-		sandstone:    world.BlockRuntimeID(block.Sandstone{}),
-		redSandstone: world.BlockRuntimeID(block.Sandstone{Red: true}),
-		orangeTerra:  world.BlockRuntimeID(block.StainedTerracotta{Colour: item.ColourOrange()}),
-		redTerra:     world.BlockRuntimeID(block.StainedTerracotta{Colour: item.ColourRed()}),
-		snow:         world.BlockRuntimeID(block.Snow{}),
-		water:        world.BlockRuntimeID(block.Water{Still: true, Depth: 8}),
-		stoneBricks:  world.BlockRuntimeID(block.StoneBricks{}),
-		bricks:       world.BlockRuntimeID(block.Bricks{}),
-		gold:         world.BlockRuntimeID(block.Gold{}),
-		redConc:      world.BlockRuntimeID(block.Concrete{Colour: item.ColourRed()}),
-		whiteConc:    world.BlockRuntimeID(block.Concrete{Colour: item.ColourWhite()}),
-		grayConc:     world.BlockRuntimeID(block.Concrete{Colour: item.ColourGrey()}),
-		cyanConc:     world.BlockRuntimeID(block.Concrete{Colour: item.ColourCyan()}),
-		blueConc:     world.BlockRuntimeID(block.Concrete{Colour: item.ColourBlue()}),
-		glass:        world.BlockRuntimeID(block.Glass{}),
-		seaLantern:   world.BlockRuntimeID(block.SeaLantern{}),
+		bedrock:          world.BlockRuntimeID(block.Bedrock{}),
+		stone:            world.BlockRuntimeID(block.Stone{}),
+		andesite:         world.BlockRuntimeID(block.Andesite{}),
+		cobblestone:      world.BlockRuntimeID(block.Cobblestone{}),
+		gravel:           world.BlockRuntimeID(block.Gravel{}),
+		dirt:             world.BlockRuntimeID(block.Dirt{}),
+		grass:            world.BlockRuntimeID(block.Grass{}),
+		sand:             world.BlockRuntimeID(block.Sand{}),
+		redSand:          world.BlockRuntimeID(block.Sand{Red: true}),
+		sandstone:        world.BlockRuntimeID(block.Sandstone{}),
+		redSandstone:     world.BlockRuntimeID(block.Sandstone{Red: true}),
+		orangeTerra:      world.BlockRuntimeID(block.StainedTerracotta{Colour: item.ColourOrange()}),
+		redTerra:         world.BlockRuntimeID(block.StainedTerracotta{Colour: item.ColourRed()}),
+		yellowTerra:      world.BlockRuntimeID(block.StainedTerracotta{Colour: item.ColourYellow()}),
+		basalt:           world.BlockRuntimeID(block.Basalt{}),
+		blackstone:       world.BlockRuntimeID(block.Blackstone{}),
+		lava:             world.BlockRuntimeID(block.Lava{Still: true, Depth: 8}),
+		snow:             world.BlockRuntimeID(block.Snow{}),
+		water:            world.BlockRuntimeID(block.Water{Still: true, Depth: 8}),
+		stoneBricks:      world.BlockRuntimeID(block.StoneBricks{}),
+		bricks:           world.BlockRuntimeID(block.Bricks{}),
+		gold:             world.BlockRuntimeID(block.Gold{}),
+		redConc:          world.BlockRuntimeID(block.Concrete{Colour: item.ColourRed()}),
+		whiteConc:        world.BlockRuntimeID(block.Concrete{Colour: item.ColourWhite()}),
+		grayConc:         world.BlockRuntimeID(block.Concrete{Colour: item.ColourGrey()}),
+		cyanConc:         world.BlockRuntimeID(block.Concrete{Colour: item.ColourCyan()}),
+		blueConc:         world.BlockRuntimeID(block.Concrete{Colour: item.ColourBlue()}),
+		glass:            world.BlockRuntimeID(block.Glass{}),
+		seaLantern:       world.BlockRuntimeID(block.SeaLantern{}),
+		lunarTitaniumOre: world.BlockRuntimeID(lunarTitaniumBlock),
+		marsCrimsonOre:   world.BlockRuntimeID(marsCrimsonBlock),
+		venusSulfurOre:   world.BlockRuntimeID(venusSulfurBlock),
 	}
 }
 
@@ -350,7 +394,14 @@ func resolveEarthLandmarks(earth *config.PlanetDefinition, sampler dem.Sampler, 
 	return placed
 }
 
-func writeWorldsToMCDB(opts Options, earth, moon, mars *config.PlanetDefinition) (retErr error) {
+type planetDims struct {
+	moon    world.Dimension
+	mars    world.Dimension
+	venus   world.Dimension
+	jupiter world.Dimension
+}
+
+func writeWorldsToMCDB(opts Options, earth, moon, mars, venus, jupiter *config.PlanetDefinition, dims planetDims) (retErr error) {
 	db, err := mcdb.Config{
 		Log: slog.New(slog.DiscardHandler),
 	}.Open(opts.WorldDir)
@@ -374,12 +425,24 @@ func writeWorldsToMCDB(opts Options, earth, moon, mars *config.PlanetDefinition)
 		return err
 	}
 
-	if err := generateMoon(db, moon, blocks, biomes); err != nil {
+	if err := generateMoon(db, dims.moon, moon, blocks, biomes); err != nil {
 		return err
 	}
 
 	if mars != nil {
-		if err := generateMars(db, mars, blocks, biomes); err != nil {
+		if err := generateMars(db, dims.mars, mars, blocks, biomes); err != nil {
+			return err
+		}
+	}
+
+	if venus != nil {
+		if err := generateVenus(db, dims.venus, venus, blocks, biomes); err != nil {
+			return err
+		}
+	}
+
+	if jupiter != nil {
+		if err := generateJupiter(db, dims.jupiter, jupiter, blocks, biomes); err != nil {
 			return err
 		}
 	}
@@ -686,6 +749,7 @@ func downsampleRGBA(src *image.RGBA, dstW, dstH int) *image.RGBA {
 
 func generateMoon(
 	db *mcdb.DB,
+	moonDim world.Dimension,
 	moon *config.PlanetDefinition,
 	blocks blockPalette,
 	biomes biomePalette,
@@ -695,7 +759,7 @@ func generateMoon(
 	minCZ := int(math.Floor(moon.Bounds.MinZ / 16.0))
 	maxCZ := int(math.Ceil(moon.Bounds.MaxZ/16.0)) - 1
 
-	dimRange := moonDimInstance.Range()
+	dimRange := moonDim.Range()
 	minY, err := toInt16(dimRange.Min())
 	if err != nil {
 		return err
@@ -721,6 +785,8 @@ func generateMoon(
 					for y := minY + 1; y <= topY; y++ {
 						var rid uint32
 						switch {
+						case y >= topY-10 && y <= topY-1 && isOreVein(wx, int(y), wz, 101):
+							rid = blocks.lunarTitaniumOre
 						case y == topY:
 							if (wx*31+wz*17)&7 == 0 {
 								rid = blocks.gravel
@@ -765,7 +831,7 @@ func generateMoon(
 				return err
 			}
 			pos := world.ChunkPos{cx32, cz32}
-			if err := db.StoreColumn(pos, moonDimInstance, &chunk.Column{Chunk: c}); err != nil {
+			if err := db.StoreColumn(pos, moonDim, &chunk.Column{Chunk: c}); err != nil {
 				return fmt.Errorf("store moon chunk (%d, %d): %w", cx, cz, err)
 			}
 		}
@@ -773,7 +839,7 @@ func generateMoon(
 	return nil
 }
 
-func writeCustomDimensionTables(dbDir string, cfg *config.PlanetsConfig, hasMars bool) (retErr error) {
+func writeCustomDimensionTables(dbDir string, cfg *config.PlanetsConfig) (retErr error) {
 	ldb, err := leveldb.OpenFile(dbDir, nil)
 	if err != nil {
 		return fmt.Errorf("open leveldb for custom dimensions: %w", err)
@@ -784,12 +850,20 @@ func writeCustomDimensionTables(dbDir string, cfg *config.PlanetsConfig, hasMars
 		}
 	}()
 
-	entries := map[string]any{
-		"world:moon":          MoonDimID,
-		cfg.Orbit.DimensionID: OrbitDimID,
+	if cfg.Orbit.DimensionNumericID < 1000 {
+		return fmt.Errorf("orbit dimension %q requires dimensionNumericId >= 1000", cfg.Orbit.DimensionID)
 	}
-	if hasMars {
-		entries["world:mars"] = MarsDimID
+	entries := map[string]any{
+		cfg.Orbit.DimensionID: cfg.Orbit.DimensionNumericID,
+	}
+	for _, p := range cfg.Planets {
+		if p.DimensionID == "minecraft:overworld" {
+			continue
+		}
+		if p.DimensionNumericID < 1000 {
+			return fmt.Errorf("planet %q dimension %q requires dimensionNumericId >= 1000", p.ID, p.DimensionID)
+		}
+		entries[p.DimensionID] = p.DimensionNumericID
 	}
 
 	tableBytes, err := nbt.MarshalEncoding(map[string]any{"entries": entries}, nbt.LittleEndian)

@@ -1,0 +1,65 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "world:lunar_walker",
+			"is_spawnable": true,
+			"is_summonable": true,
+			"is_experimental": false
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": ["lunar_walker", "monster", "mob"]
+			},
+			"minecraft:despawn": {
+				"despawn_from_distance": {}
+			},
+			"minecraft:collision_box": {
+				"width": 0.9,
+				"height": 2.1
+			},
+			"minecraft:health": {
+				"value": 36,
+				"max": 36
+			},
+			"minecraft:movement": {
+				"value": 0.24
+			},
+			"minecraft:navigation.walk": {
+				"can_path_over_water": false,
+				"avoid_damage_blocks": true
+			},
+			"minecraft:movement.basic": {},
+			"minecraft:jump.static": {},
+			"minecraft:physics": {},
+			"minecraft:pushable": {
+				"is_pushable": true,
+				"is_pushable_by_piston": true
+			},
+			"minecraft:attack": {
+				"damage": 6
+			},
+			"minecraft:loot": {
+				"table": "loot_tables/entities/lunar_walker.json"
+			},
+			"minecraft:behavior.hurt_by_target": {
+				"priority": 1
+			},
+			"minecraft:behavior.melee_attack": {
+				"priority": 2,
+				"speed_multiplier": 1.15
+			},
+			"minecraft:behavior.random_stroll": {
+				"priority": 4,
+				"speed_multiplier": 0.8
+			},
+			"minecraft:behavior.look_at_player": {
+				"priority": 5,
+				"look_distance": 10.0
+			},
+			"minecraft:behavior.random_look_around": {
+				"priority": 6
+			}
+		}
+	}
+}

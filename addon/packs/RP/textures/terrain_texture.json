@@ -1,0 +1,17 @@
+{
+	"resource_pack_name": "world_planets",
+	"texture_name": "atlas.terrain",
+	"padding": 8,
+	"num_mip_levels": 4,
+	"texture_data": {
+		"world_lunar_titanium_ore": {
+			"textures": ["textures/blocks/lunar_titanium_ore"]
+		},
+		"world_mars_crimson_ore": {
+			"textures": ["textures/blocks/mars_crimson_ore"]
+		},
+		"world_venus_sulfur_ore": {
+			"textures": ["textures/blocks/venus_sulfur_ore"]
+		}
+	}
+}

@@ -1,0 +1,22 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "world:mars_stalker",
+			"materials": {
+				"default": "entity_alphatest"
+			},
+			"textures": {
+				"default": "textures/entity/mars_stalker"
+			},
+			"geometry": {
+				"default": "geometry.world_mars_stalker"
+			},
+			"render_controllers": ["controller.render.world_mob"],
+			"spawn_egg": {
+				"base_color": "#9e3c28",
+				"overlay_color": "#ff6b35"
+			}
+		}
+	}
+}

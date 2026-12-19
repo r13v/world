@@ -1,0 +1,12 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_furnace": {
+		"description": {
+			"identifier": "world:smelt_lunar_titanium"
+		},
+		"tags": ["furnace", "blast_furnace"],
+		"input": "world:lunar_titanium_ore",
+		"output": "world:titanium_ingot",
+		"unlock": [{ "item": "world:lunar_titanium_ore" }]
+	}
+}

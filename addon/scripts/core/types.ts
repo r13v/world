@@ -38,12 +38,14 @@ interface OrbitBodyConfig {
 export interface PlanetDefinition {
 	id: string
 	dimensionId: string
+	dimensionNumericId?: number
 	bounds: PlanetBounds
 	geoBounds: GeoBounds
 	atmosphereTopY: number
 	landingY: number
 	gravity: number
 	breathable: boolean
+	ambientDamagePerSecond?: number
 	fogId?: string
 	orbit: OrbitBodyConfig
 }
@@ -63,6 +65,7 @@ export interface LandmarksConfig {
 
 export interface OrbitDimensionConfig {
 	dimensionId: string
+	dimensionNumericId?: number
 	spawn: Vec3
 	fogId: string
 	fogUserId: string

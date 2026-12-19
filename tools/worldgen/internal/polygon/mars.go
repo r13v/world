@@ -3,10 +3,7 @@ package polygon
 import (
 	"fmt"
 	"math"
-	"sync"
-	"time"
 
-	"github.com/df-mc/dragonfly/server/block/cube"
 	"github.com/df-mc/dragonfly/server/world"
 	"github.com/df-mc/dragonfly/server/world/chunk"
 	"github.com/df-mc/dragonfly/server/world/mcdb"
@@ -14,32 +11,8 @@ import (
 	"github.com/rustam/world/tools/worldgen/internal/config"
 )
 
-// MarsDimID is the Bedrock 26.x custom dimension ID for world:mars.
+// MarsDimID is the default Bedrock 26.x custom dimension ID for world:mars.
 const MarsDimID int32 = 1002
-
-type marsDimension struct{}
-
-func (marsDimension) Range() cube.Range                 { return cube.Range{-64, 319} }
-func (marsDimension) WaterEvaporates() bool             { return true }
-func (marsDimension) LavaSpreadDuration() time.Duration { return time.Second }
-func (marsDimension) WeatherCycle() bool                { return false }
-func (marsDimension) TimeCycle() bool                   { return true }
-
-var (
-	registerMarsOnce sync.Once
-	marsDimInstance  = marsDimension{}
-)
-
-func ensureMarsDimensionRegistered() error {
-	var regErr error
-	registerMarsOnce.Do(func() {
-		if _, ok := world.DimensionByID(int(MarsDimID)); ok {
-			return
-		}
-		regErr = world.RegisterDimension(int(MarsDimID), "world:mars", marsDimInstance)
-	})
-	return regErr
-}
 
 // MarsSurfaceY computes realistic Martian elevation: rusty plains, Olympus Mons shield volcano,
 // Valles Marineris canyon, and impact craters.
@@ -93,6 +66,7 @@ func MarsSurfaceY(x, z int) int16 {
 
 func generateMars(
 	db *mcdb.DB,
+	marsDim world.Dimension,
 	mars *config.PlanetDefinition,
 	blocks blockPalette,
 	biomes biomePalette,
@@ -102,7 +76,7 @@ func generateMars(
 	minCZ := int(math.Floor(mars.Bounds.MinZ / 16.0))
 	maxCZ := int(math.Ceil(mars.Bounds.MaxZ/16.0)) - 1
 
-	dimRange := marsDimInstance.Range()
+	dimRange := marsDim.Range()
 	minY, err := toInt16(dimRange.Min())
 	if err != nil {
 		return err
@@ -128,6 +102,8 @@ func generateMars(
 					for y := minY + 1; y <= topY; y++ {
 						var rid uint32
 						switch {
+						case y >= topY-10 && y <= topY-1 && isOreVein(wx, int(y), wz, 202):
+							rid = blocks.marsCrimsonOre
 						case y == topY:
 							if wz < int(mars.Bounds.MinZ)+10 {
 								// Martian northern polar frost
@@ -165,7 +141,7 @@ func generateMars(
 				return err
 			}
 			pos := world.ChunkPos{cx32, cz32}
-			if err := db.StoreColumn(pos, marsDimInstance, &chunk.Column{Chunk: c}); err != nil {
+			if err := db.StoreColumn(pos, marsDim, &chunk.Column{Chunk: c}); err != nil {
 				return fmt.Errorf("store mars chunk (%d, %d): %w", cx, cz, err)
 			}
 		}

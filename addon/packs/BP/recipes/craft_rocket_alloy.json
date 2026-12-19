@@ -1,0 +1,20 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "world:craft_rocket_alloy"
+		},
+		"tags": ["crafting_table"],
+		"pattern": [" T ", "TMT", "TST"],
+		"key": {
+			"T": { "item": "world:titanium_ingot" },
+			"M": { "item": "world:mars_crystal" },
+			"S": { "item": "world:sulfur_crystal" }
+		},
+		"result": {
+			"item": "world:rocket_placer",
+			"count": 2
+		},
+		"unlock": [{ "item": "world:titanium_ingot" }]
+	}
+}

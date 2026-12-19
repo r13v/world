@@ -5,19 +5,11 @@ import { deflateSync } from "node:zlib"
 const ROOT = process.cwd()
 const BP_DIR = path.join(ROOT, "addon", "packs", "BP")
 const RP_DIR = path.join(ROOT, "addon", "packs", "RP")
-const MODEL_PATH = path.join(
-	RP_DIR,
-	"models",
-	"entity",
-	"planet_sphere.geo.json",
-)
-const ROCKET_MODEL_PATH = path.join(
-	RP_DIR,
-	"models",
-	"entity",
-	"rocket.geo.json",
-)
+const MODELS_DIR = path.join(RP_DIR, "models", "entity")
+const MODEL_PATH = path.join(MODELS_DIR, "planet_sphere.geo.json")
+const ROCKET_MODEL_PATH = path.join(MODELS_DIR, "rocket.geo.json")
 const TEXTURES_DIR = path.join(RP_DIR, "textures", "entity")
+const BLOCK_TEXTURES_DIR = path.join(RP_DIR, "textures", "blocks")
 const ITEM_TEXTURES_DIR = path.join(RP_DIR, "textures", "items")
 
 const SPHERE_RADIUS_UNITS = 160 // 16 units = 1 block => 10-block radius (20-block diameter at scale 1.0)
@@ -620,6 +612,10 @@ function generateItemIcons(): {
 	rocketPlacer: Buffer
 	flightComputer: Buffer
 	spaceHelmet: Buffer
+	spaceRemote: Buffer
+	titaniumIngot: Buffer
+	marsCrystal: Buffer
+	sulfurCrystal: Buffer
 } {
 	const p: Record<string, [number, number, number, number]> = {
 		".": [0, 0, 0, 0],
@@ -698,15 +694,334 @@ function generateItemIcons(): {
 		p,
 	)
 
-	return { rocketPlacer, flightComputer, spaceHelmet }
+	const spaceRemote = renderPixelIcon(
+		[
+			".......GG.......",
+			".......GG.......",
+			".......DD.......",
+			"....GGGGGGGG....",
+			"...GDDDDDDDDG...",
+			"...GDBBBBBBDG...",
+			"...GDBBWWBBDG...",
+			"...GDBBBBBBDG...",
+			"...GDDDDDDDDG...",
+			"...GDRRGGYYDG...",
+			"...GDDDDDDDDG...",
+			"...GDEEGGEEDG...",
+			"...GDDDDDDDDG...",
+			"....GGGGGGGG....",
+			"................",
+			"................",
+		],
+		p,
+	)
+
+	const titaniumIngot = renderPixelIcon(
+		[
+			"................",
+			"................",
+			"................",
+			".....WWWWWW.....",
+			"...WWBBBBBBWW...",
+			"..WBBBBBBBBGGW..",
+			"..WBBWWWWBBGGW..",
+			"..WBBBBBBBBGGW..",
+			"..GGGGGGGGGGGW..",
+			"...GGGGGGGGGG...",
+			"....GGGGGGGG....",
+			"................",
+			"................",
+			"................",
+			"................",
+			"................",
+		],
+		p,
+	)
+
+	const marsCrystal = renderPixelIcon(
+		[
+			"................",
+			".......RR.......",
+			"......RRRR......",
+			".....RRWWRR.....",
+			"....RRWWWRRR....",
+			"....RRRRRRRR....",
+			"...RRRRRRRRRR...",
+			"...RRRRRDRRRR...",
+			"....RRRRDRRR....",
+			"....RRRRDRRR....",
+			".....RRRDRR.....",
+			"......RRDR......",
+			".......RR.......",
+			"................",
+			"................",
+			"................",
+		],
+		p,
+	)
+
+	const sulfurCrystal = renderPixelIcon(
+		[
+			"................",
+			".......YY.......",
+			"......YYYY......",
+			".....YYWWYY.....",
+			"....YYWWWYYY....",
+			"...YYYYYYYYYY...",
+			"...YYYYYYOYYY...",
+			"....YYYYOYYY....",
+			"....YYYYOYYY....",
+			".....YYYOYY.....",
+			"......YYOY......",
+			".......YY.......",
+			"................",
+			"................",
+			"................",
+			"................",
+		],
+		p,
+	)
+
+	return {
+		rocketPlacer,
+		flightComputer,
+		spaceHelmet,
+		spaceRemote,
+		titaniumIngot,
+		marsCrystal,
+		sulfurCrystal,
+	}
 }
 
-await mkdir(path.dirname(MODEL_PATH), { recursive: true })
+function generateVenusTexture(): Buffer {
+	const rgba = new Uint8Array(TEX_WIDTH * TEX_HEIGHT * 4)
+	for (let y = 0; y < TEX_HEIGHT; y += 1) {
+		const lat = 90 - ((y + 0.5) / TEX_HEIGHT) * 180
+		const phi = ((90 - lat) * Math.PI) / 180
+		for (let x = 0; x < TEX_WIDTH; x += 1) {
+			const lon = ((x + 0.5) / TEX_WIDTH) * 360 - 180
+			const theta = ((lon + 180) * Math.PI) / 180
+			const nx = Math.cos(theta) * Math.sin(phi) * 2.6 + 31
+			const ny = Math.sin(theta) * Math.sin(phi) * 2.6 + lat * 0.09 + 17
+			const swirl = fbm2d(nx, ny)
+			const band = Math.sin(lat * 0.16 + swirl * 2.4) * 18 + swirl * 22
+			const idx = (y * TEX_WIDTH + x) * 4
+			rgba[idx] = Math.max(150, Math.min(248, Math.round(218 + band)))
+			rgba[idx + 1] = Math.max(110, Math.min(220, Math.round(174 + band * 0.9)))
+			rgba[idx + 2] = Math.max(40, Math.min(132, Math.round(78 + band * 0.6)))
+			rgba[idx + 3] = 255
+		}
+	}
+	return encodeRgbaPng(TEX_WIDTH, TEX_HEIGHT, rgba)
+}
+
+function generateJupiterTexture(): Buffer {
+	const rgba = new Uint8Array(TEX_WIDTH * TEX_HEIGHT * 4)
+	for (let y = 0; y < TEX_HEIGHT; y += 1) {
+		const lat = 90 - ((y + 0.5) / TEX_HEIGHT) * 180
+		const phi = ((90 - lat) * Math.PI) / 180
+		for (let x = 0; x < TEX_WIDTH; x += 1) {
+			const lon = ((x + 0.5) / TEX_WIDTH) * 360 - 180
+			const theta = ((lon + 180) * Math.PI) / 180
+			const nx = Math.cos(theta) * Math.sin(phi) * 4.2 + 53
+			const ny = Math.sin(theta) * Math.sin(phi) * 4.2 + lat * 0.12 + 7
+			const turb = fbm2d(nx, ny)
+			const b = Math.sin((lat + turb * 5.5) * 0.24)
+			const b2 = Math.cos((lat + turb * 3.0) * 0.48)
+			let r = 204 + b * 28 + b2 * 12 + turb * 10
+			let g = 158 + b * 32 + b2 * 14 + turb * 8
+			let bl = 112 + b * 36 + b2 * 14 + turb * 6
+
+			// Great Red Spot around lat -22, lon 30
+			let dLon = lon - 30
+			if (dLon > 180) dLon -= 360
+			if (dLon < -180) dLon += 360
+			const spotDist = Math.hypot(dLon / 18, (lat + 22) / 9)
+			if (spotDist < 1) {
+				const k = (1 - spotDist * spotDist) * 0.85
+				r = r * (1 - k) + 214 * k
+				g = g * (1 - k) + 84 * k
+				bl = bl * (1 - k) + 52 * k
+			}
+
+			const idx = (y * TEX_WIDTH + x) * 4
+			rgba[idx] = Math.max(80, Math.min(246, Math.round(r)))
+			rgba[idx + 1] = Math.max(58, Math.min(232, Math.round(g)))
+			rgba[idx + 2] = Math.max(42, Math.min(206, Math.round(bl)))
+			rgba[idx + 3] = 255
+		}
+	}
+	return encodeRgbaPng(TEX_WIDTH, TEX_HEIGHT, rgba)
+}
+
+function generateOreBlockTexture(
+	baseRgb: [number, number, number],
+	veinRgb: [number, number, number],
+	seed: number,
+): Buffer {
+	const size = 16
+	const rgba = new Uint8Array(size * size * 4)
+	for (let y = 0; y < size; y += 1) {
+		for (let x = 0; x < size; x += 1) {
+			const idx = (y * size + x) * 4
+			const grain = (hash2d(x + seed, y + seed * 3) - 0.5) * 28
+			const vein = hash2d(
+				Math.floor(x / 2) + seed * 7,
+				Math.floor(y / 2) + seed * 11,
+			)
+			const sparkle = hash2d(x + seed * 13, y + seed * 17)
+			const isVein = vein > 0.74 && sparkle > 0.35
+			const rgb = isVein ? veinRgb : baseRgb
+			const delta = isVein ? (sparkle - 0.5) * 34 : grain
+			rgba[idx] = Math.max(0, Math.min(255, Math.round(rgb[0] + delta)))
+			rgba[idx + 1] = Math.max(0, Math.min(255, Math.round(rgb[1] + delta)))
+			rgba[idx + 2] = Math.max(0, Math.min(255, Math.round(rgb[2] + delta)))
+			rgba[idx + 3] = 255
+		}
+	}
+	return encodeRgbaPng(size, size, rgba)
+}
+
+function generateSwatchTexture(
+	swatches: [
+		[number, number, number],
+		[number, number, number],
+		[number, number, number],
+		[number, number, number],
+	],
+): Buffer {
+	const width = 64
+	const height = 16
+	const rgba = new Uint8Array(width * height * 4)
+	for (let y = 0; y < height; y += 1) {
+		for (let x = 0; x < width; x += 1) {
+			const idx = (y * width + x) * 4
+			const [r, g, b] = swatches[Math.min(3, Math.floor(x / 16))] ?? swatches[0]
+			const shade = 0.88 + 0.12 * Math.sin(((x % 16) + y) * 0.45)
+			rgba[idx] = Math.min(255, Math.round(r * shade))
+			rgba[idx + 1] = Math.min(255, Math.round(g * shade))
+			rgba[idx + 2] = Math.min(255, Math.round(b * shade))
+			rgba[idx + 3] = 255
+		}
+	}
+	return encodeRgbaPng(width, height, rgba)
+}
+
+function makeMobGeo(
+	identifier: string,
+	cubes: Pick<CubeDef, "origin" | "size" | "uv">[],
+): object {
+	return {
+		format_version: "1.12.0",
+		"minecraft:geometry": [
+			{
+				description: {
+					identifier,
+					texture_width: 64,
+					texture_height: 16,
+					visible_bounds_width: 3,
+					visible_bounds_height: 3,
+					visible_bounds_offset: [0, 1.2, 0],
+				},
+				bones: [{ name: "root", pivot: [0, 0, 0], cubes }],
+			},
+		],
+	}
+}
+
+function generateMobAssets() {
+	const uvBox = (u: number): CubeDef["uv"] => {
+		const f: FaceUv = { uv: [u, 1], uv_size: [14, 14] }
+		return { north: f, south: f, east: f, west: f, up: f, down: f }
+	}
+	const c0 = uvBox(1)
+	const c1 = uvBox(17)
+	const c2 = uvBox(33)
+	const c3 = uvBox(49)
+
+	const lunarWalkerGeo = makeMobGeo("geometry.world_lunar_walker", [
+		{ origin: [-6, 0, -3], size: [4, 12, 6], uv: c0 },
+		{ origin: [2, 0, -3], size: [4, 12, 6], uv: c0 },
+		{ origin: [-7, 12, -5], size: [14, 14, 10], uv: c1 },
+		{ origin: [-3, 16, -6], size: [6, 6, 2], uv: c3 },
+		{ origin: [-11, 14, -3], size: [4, 12, 6], uv: c2 },
+		{ origin: [7, 14, -3], size: [4, 12, 6], uv: c2 },
+		{ origin: [-4, 26, -4], size: [8, 8, 8], uv: c1 },
+		{ origin: [-3, 29, -5], size: [6, 2, 2], uv: c3 },
+	])
+	const lunarWalkerTex = generateSwatchTexture([
+		[112, 122, 138],
+		[152, 164, 184],
+		[84, 96, 118],
+		[72, 232, 255],
+	])
+
+	const marsStalkerGeo = makeMobGeo("geometry.world_mars_stalker", [
+		{ origin: [-6, 5, -9], size: [12, 7, 18], uv: c0 },
+		{ origin: [-5, 11, -7], size: [10, 3, 14], uv: c1 },
+		{ origin: [-4, 6, -14], size: [8, 6, 6], uv: c1 },
+		{ origin: [-3, 8, -15], size: [2, 2, 2], uv: c3 },
+		{ origin: [1, 8, -15], size: [2, 2, 2], uv: c3 },
+		{ origin: [-9, 0, -8], size: [3, 8, 3], uv: c2 },
+		{ origin: [6, 0, -8], size: [3, 8, 3], uv: c2 },
+		{ origin: [-9, 0, 5], size: [3, 8, 3], uv: c2 },
+		{ origin: [6, 0, 5], size: [3, 8, 3], uv: c2 },
+	])
+	const marsStalkerTex = generateSwatchTexture([
+		[154, 60, 40],
+		[198, 92, 54],
+		[92, 42, 34],
+		[255, 224, 72],
+	])
+
+	const venusWispGeo = makeMobGeo("geometry.world_venus_wisp", [
+		{ origin: [-4, 8, -4], size: [8, 12, 8], uv: c0 },
+		{ origin: [-6, 12, -6], size: [12, 4, 12], uv: c1 },
+		{ origin: [-3, 20, -3], size: [6, 4, 6], uv: c2 },
+		{ origin: [-2, 13, -5], size: [4, 3, 1], uv: c3 },
+		{ origin: [-10, 14, -2], size: [3, 3, 4], uv: c2 },
+		{ origin: [7, 14, -2], size: [3, 3, 4], uv: c2 },
+		{ origin: [-2, 4, -2], size: [4, 4, 4], uv: c2 },
+	])
+	const venusWispTex = generateSwatchTexture([
+		[234, 184, 42],
+		[204, 124, 24],
+		[255, 232, 112],
+		[255, 255, 230],
+	])
+
+	return {
+		lunarWalkerGeo,
+		lunarWalkerTex,
+		marsStalkerGeo,
+		marsStalkerTex,
+		venusWispGeo,
+		venusWispTex,
+	}
+}
+
+await mkdir(MODELS_DIR, { recursive: true })
 await mkdir(TEXTURES_DIR, { recursive: true })
+await mkdir(BLOCK_TEXTURES_DIR, { recursive: true })
 await mkdir(ITEM_TEXTURES_DIR, { recursive: true })
 
 await writeFile(MODEL_PATH, `${JSON.stringify(generateSphereGeo())}\n`)
 await writeFile(ROCKET_MODEL_PATH, `${JSON.stringify(generateRocketGeo())}\n`)
+
+const mobs = generateMobAssets()
+await writeFile(
+	path.join(MODELS_DIR, "lunar_walker.geo.json"),
+	`${JSON.stringify(mobs.lunarWalkerGeo)}\n`,
+)
+await writeFile(
+	path.join(MODELS_DIR, "mars_stalker.geo.json"),
+	`${JSON.stringify(mobs.marsStalkerGeo)}\n`,
+)
+await writeFile(
+	path.join(MODELS_DIR, "venus_wisp.geo.json"),
+	`${JSON.stringify(mobs.venusWispGeo)}\n`,
+)
+
 await writeFile(
 	path.join(TEXTURES_DIR, "planet_moon.png"),
 	generateMoonTexture(),
@@ -715,7 +1030,37 @@ await writeFile(
 	path.join(TEXTURES_DIR, "planet_mars.png"),
 	generateMarsTexture(),
 )
+await writeFile(
+	path.join(TEXTURES_DIR, "planet_venus.png"),
+	generateVenusTexture(),
+)
+await writeFile(
+	path.join(TEXTURES_DIR, "planet_jupiter.png"),
+	generateJupiterTexture(),
+)
 await writeFile(path.join(TEXTURES_DIR, "rocket.png"), generateRocketTexture())
+await writeFile(
+	path.join(TEXTURES_DIR, "lunar_walker.png"),
+	mobs.lunarWalkerTex,
+)
+await writeFile(
+	path.join(TEXTURES_DIR, "mars_stalker.png"),
+	mobs.marsStalkerTex,
+)
+await writeFile(path.join(TEXTURES_DIR, "venus_wisp.png"), mobs.venusWispTex)
+
+await writeFile(
+	path.join(BLOCK_TEXTURES_DIR, "lunar_titanium_ore.png"),
+	generateOreBlockTexture([148, 152, 160], [104, 214, 255], 11),
+)
+await writeFile(
+	path.join(BLOCK_TEXTURES_DIR, "mars_crimson_ore.png"),
+	generateOreBlockTexture([166, 86, 56], [248, 48, 72], 23),
+)
+await writeFile(
+	path.join(BLOCK_TEXTURES_DIR, "venus_sulfur_ore.png"),
+	generateOreBlockTexture([62, 58, 66], [248, 224, 52], 37),
+)
 
 const icons = generateItemIcons()
 await writeFile(
@@ -730,12 +1075,28 @@ await writeFile(
 	path.join(ITEM_TEXTURES_DIR, "space_helmet.png"),
 	icons.spaceHelmet,
 )
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "space_remote.png"),
+	icons.spaceRemote,
+)
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "titanium_ingot.png"),
+	icons.titaniumIngot,
+)
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "mars_crystal.png"),
+	icons.marsCrystal,
+)
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "sulfur_crystal.png"),
+	icons.sulfurCrystal,
+)
 
 const iconPng = generatePackIcon()
 await writeFile(path.join(BP_DIR, "pack_icon.png"), iconPng)
 await writeFile(path.join(RP_DIR, "pack_icon.png"), iconPng)
 
-console.log(`Generated ${MODEL_PATH} and ${ROCKET_MODEL_PATH}`)
+console.log(`Generated planet, rocket, and 3 mob models in ${MODELS_DIR}`)
 console.log(
-	`Generated planet/rocket textures, item icons, and BP/RP pack_icon.png`,
+	`Generated planet/mob/ore textures, item icons, and BP/RP pack_icon.png`,
 )

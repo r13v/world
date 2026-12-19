@@ -21,6 +21,7 @@ export interface AtmosphereComponent {
 	hasSuit: boolean
 	suffocating: boolean
 	suffocationTickAccum: number
+	heatTickAccum: number
 }
 
 export interface VehicleComponent {
@@ -77,6 +78,11 @@ export type EngineEffect =
 	  }
 	| {
 			kind: "suffocation-damage"
+			entityId: EntityId
+			amount: number
+	  }
+	| {
+			kind: "ambient-heat-damage"
 			entityId: EntityId
 			amount: number
 	  }
