@@ -1,0 +1,32 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node / TypeScript (Add-On build)
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+
+# Go (worldgen tool)
+tools/worldgen/bin/
+*.exe
+*.test
+*.out
+
+# Minecraft Bedrock generated artifacts
+*.mcpack
+*.mcaddon
+*.mcworld
+*.mctemplate
+out/
+
+# Raw external geo/raster datasets (too large for git)
+data/raw/
+data/cache/
+
+# Secrets & local env
+.env
+.env.*
