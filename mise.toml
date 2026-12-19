@@ -85,7 +85,12 @@ run = "(cd tools/worldgen && go test ./...)"
 [tasks."worldgen:spike"]
 description = "Generate self-contained dist/worlds/spike-1c.mcworld with embedded BP and RP"
 depends = ["addon:build"]
-run = "(cd tools/worldgen && go run ./cmd/worldgen -out ../../dist/worlds/spike-1c.mcworld -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
+run = "(cd tools/worldgen && go run ./cmd/worldgen -mode spike -out ../../dist/worlds/spike-1c.mcworld -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
+
+[tasks."worldgen:polygon"]
+description = "Generate M3 Japan+Moon mini-polygon .mcworld from real AWS Terrarium DEM tiles + preview PNG"
+depends = ["addon:build"]
+run = "(cd tools/worldgen && go run ./cmd/worldgen -mode polygon -config ../../config/planets.json -dem-cache ../../data/raw/terrarium -out ../../dist/worlds/polygon-japan-moon.mcworld -preview ../../dist/worlds/polygon-preview.png -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
 
 [tasks.verify]
 description = "Run full project verification (linters + Go tests + addon build + mct validate)"

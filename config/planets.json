@@ -9,12 +9,12 @@
 		{
 			"id": "earth",
 			"dimensionId": "minecraft:overworld",
-			"bounds": { "minX": -512, "maxX": 512, "minZ": -256, "maxZ": 256 },
+			"bounds": { "minX": -256, "maxX": 256, "minZ": -128, "maxZ": 128 },
 			"geoBounds": {
-				"minLat": -90,
-				"maxLat": 90,
-				"minLon": -180,
-				"maxLon": 180
+				"minLat": 34.8,
+				"maxLat": 36.0,
+				"minLon": 138.2,
+				"maxLon": 140.4
 			},
 			"atmosphereTopY": 300,
 			"landingY": 160,
@@ -30,7 +30,7 @@
 		{
 			"id": "moon",
 			"dimensionId": "world:moon",
-			"bounds": { "minX": -256, "maxX": 256, "minZ": -128, "maxZ": 128 },
+			"bounds": { "minX": -128, "maxX": 128, "minZ": -128, "maxZ": 128 },
 			"geoBounds": {
 				"minLat": -90,
 				"maxLat": 90,
@@ -38,7 +38,7 @@
 				"maxLon": 180
 			},
 			"atmosphereTopY": 220,
-			"landingY": 66,
+			"landingY": 96,
 			"gravity": 0.165,
 			"breathable": false,
 			"orbit": {

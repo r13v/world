@@ -127,11 +127,12 @@ function ensureOrbitPlanetsSpawned(player: Player, dimension: Dimension): void {
 	}
 }
 
-function ensureVoidPadAndFinalize(
+function landOnSurfaceOrPad(
 	player: Player,
 	dimension: Dimension,
 	target: Vector3,
-	blockTypeId: string,
+	fallbackBlockId: string,
+	forcePad: boolean,
 	onReady?: () => void,
 ): void {
 	const padX = Math.floor(target.x)
@@ -146,8 +147,8 @@ function ensureVoidPadAndFinalize(
 			return
 		}
 
-		const center = dimension.getBlock({ x: padX, y: padY, z: padZ })
-		if (!center) {
+		const probe = dimension.getBlock({ x: padX, y: padY, z: padZ })
+		if (!probe) {
 			if (waitedTicks >= MAX_CHUNK_WAIT_TICKS) {
 				system.clearRun(intervalId)
 				player.sendMessage(
@@ -158,11 +159,23 @@ function ensureVoidPadAndFinalize(
 		}
 
 		system.clearRun(intervalId)
+		if (!forcePad) {
+			const topBlock = dimension.getTopmostBlock({ x: padX, z: padZ })
+			if (topBlock) {
+				player.teleport(
+					{ x: padX + 0.5, y: topBlock.location.y + 1.5, z: padZ + 0.5 },
+					{ dimension },
+				)
+				onReady?.()
+				return
+			}
+		}
+
 		for (let dx = -PAD_RADIUS; dx <= PAD_RADIUS; dx += 1) {
 			for (let dz = -PAD_RADIUS; dz <= PAD_RADIUS; dz += 1) {
 				dimension
 					.getBlock({ x: padX + dx, y: padY, z: padZ + dz })
-					?.setType(blockTypeId)
+					?.setType(fallbackBlockId)
 			}
 		}
 		player.teleport(
@@ -221,19 +234,21 @@ function executeEffect(effect: EngineEffect): void {
 			player.sendMessage(`[world] ${effect.reason}`)
 
 			if (isOrbit) {
-				ensureVoidPadAndFinalize(
+				landOnSurfaceOrPad(
 					player,
 					dimension,
 					targetPos,
 					"minecraft:tinted_glass",
+					true,
 					() => ensureOrbitPlanetsSpawned(player, dimension),
 				)
-			} else if (effect.dimensionId !== "minecraft:overworld") {
-				ensureVoidPadAndFinalize(
+			} else {
+				landOnSurfaceOrPad(
 					player,
 					dimension,
 					targetPos,
 					"minecraft:stone",
+					false,
 				)
 			}
 			return

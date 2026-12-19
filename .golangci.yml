@@ -29,6 +29,8 @@ linters:
       check-type-assertions: true
     misspell:
       locale: US
+      ignore-rules:
+        - colour
 
 issues:
   max-issues-per-linter: 0
