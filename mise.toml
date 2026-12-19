@@ -74,6 +74,15 @@ run = "pnpm run addon:validate"
 description = "Build and copy packs into local Bedrock development_*_packs (override with BEDROCK_MOJANG_DIR)"
 run = "pnpm run addon:deploy"
 
+[tasks."worldgen:test"]
+description = "Run Go world generator tests"
+run = "(cd tools/worldgen && go test ./...)"
+
+[tasks."worldgen:spike"]
+description = "Generate self-contained dist/worlds/spike-1c.mcworld with embedded BP and RP"
+depends = ["addon:build"]
+run = "(cd tools/worldgen && go run ./cmd/worldgen -out ../../dist/worlds/spike-1c.mcworld -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
+
 [tasks.verify]
-description = "Run full project verification (linters + addon build + mct validate)"
-depends = ["lint", "addon:validate"]
+description = "Run full project verification (linters + Go tests + addon build + mct validate)"
+depends = ["lint", "worldgen:test", "addon:validate"]

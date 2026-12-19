@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import path from "node:path"
 
 const ROOT = process.cwd()
-const DIST_DIR = path.join(ROOT, "dist")
+const DIST_DIR = path.join(ROOT, "dist", "addon")
 const MCT_BIN = path.join(ROOT, "node_modules", ".bin", "mct")
 
 const result = spawnSync(MCT_BIN, ["validate", "-i", DIST_DIR], {

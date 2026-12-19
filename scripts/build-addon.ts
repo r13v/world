@@ -7,7 +7,7 @@ const ROOT = process.cwd()
 const BP_SRC = path.join(ROOT, "addon", "packs", "BP")
 const RP_SRC = path.join(ROOT, "addon", "packs", "RP")
 const SCRIPT_ENTRY = path.join(ROOT, "addon", "scripts", "bedrock", "main.ts")
-const DIST_DIR = path.join(ROOT, "dist")
+const DIST_DIR = path.join(ROOT, "dist", "addon")
 const BP_DIST = path.join(DIST_DIR, "BP")
 const RP_DIST = path.join(DIST_DIR, "RP")
 
