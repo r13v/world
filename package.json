@@ -8,6 +8,8 @@
 		"node": ">=26 <27"
 	},
 	"scripts": {
+		"addon:build": "node scripts/build-addon.ts",
+		"addon:deploy": "node scripts/build-addon.ts --deploy",
 		"typecheck": "tsc --noEmit",
 		"check": "biome check .",
 		"check:fix": "biome check --write .",
@@ -16,6 +18,9 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.11",
+		"@minecraft/server": "2.11.0",
+		"@types/node": "26.6.12",
+		"esbuild": "0.28.2",
 		"knip": "6.57.0",
 		"typescript": "7.1.2"
 	}

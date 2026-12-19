@@ -11,7 +11,8 @@
 		"esModuleInterop": true,
 		"resolveJsonModule": true,
 		"allowImportingTsExtensions": true,
-		"noEmit": true
+		"noEmit": true,
+		"types": ["node"]
 	},
-	"include": ["addon/scripts", "knip.config.ts"]
+	"include": ["addon/scripts", "scripts", "knip.config.ts"]
 }
