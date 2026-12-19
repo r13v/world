@@ -194,4 +194,37 @@ describe("Bedrock pack cross-file contracts", () => {
 			)
 		}
 	})
+
+	it("declares a BP/dimensions/*.json file for every custom dimension in config/planets.json", () => {
+		const cfg = readJson<PlanetsConfig>(
+			path.join(ROOT, "config", "planets.json"),
+		)
+		const dimDir = path.join(BP_DIR, "dimensions")
+		const declared = new Set<string>()
+		for (const name of readdirSync(dimDir)) {
+			if (!name.endsWith(".json")) {
+				continue
+			}
+			const parsed = readJson<{
+				"minecraft:dimension"?: { description?: { identifier?: string } }
+			}>(path.join(dimDir, name))
+			const id = parsed["minecraft:dimension"]?.description?.identifier
+			if (id) {
+				declared.add(id)
+			}
+		}
+		assert.ok(
+			declared.has(cfg.orbit.dimensionId),
+			`Missing BP/dimensions/*.json for orbit dimension ${cfg.orbit.dimensionId}`,
+		)
+		for (const planet of cfg.planets) {
+			if (planet.dimensionId === "minecraft:overworld") {
+				continue
+			}
+			assert.ok(
+				declared.has(planet.dimensionId),
+				`Missing BP/dimensions/*.json for planet dimension ${planet.dimensionId}`,
+			)
+		}
+	})
 })
