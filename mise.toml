@@ -62,7 +62,7 @@ description = "Run all linters (TypeScript + Go)"
 depends = ["lint:ts", "lint:go"]
 
 [tasks."addon:assets"]
-description = "Generate procedural planet/rocket geometry, textures, and item icons into addon/packs/RP/"
+description = "Generate procedural planet/rocket/mob geometry, ore/entity textures, and item icons into addon/packs/RP/"
 run = "pnpm run addon:assets"
 
 [tasks."addon:build"]
@@ -88,9 +88,17 @@ depends = ["addon:build"]
 run = "(cd tools/worldgen && go run ./cmd/worldgen -mode spike -out ../../dist/worlds/spike-1c.mcworld -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
 
 [tasks."worldgen:earth"]
-description = "Generate Full Earth (2048x1024, 7 landmarks) + Moon + Mars .mcworld + preview PNG + real Earth orbit texture"
+description = "Generate Full Earth (2048x1024, 8 landmarks) + Moon + Mars + Venus + Jupiter .mcworld + preview PNG + real Earth orbit texture"
 depends = ["addon:build"]
 run = "(cd tools/worldgen && go run ./cmd/worldgen -mode earth -config ../../config/planets.json -landmarks ../../config/landmarks.json -dem-cache ../../data/raw/terrarium -dem-zoom 3 -out ../../dist/worlds/earth-moon-mars.mcworld -preview ../../dist/worlds/earth-preview.png -earth-texture ../../addon/packs/RP/textures/entity/planet_earth.png -bp ../../dist/addon/BP -rp ../../dist/addon/RP)"
+
+[tasks.pre-commit]
+description = "Git pre-commit hook: run TypeScript typecheck, Biome, Knip, and golangci-lint"
+depends = ["typecheck", "check", "knip", "lint:go"]
+
+[tasks."hooks:install"]
+description = "Install git pre-commit hook via mise"
+run = "mise generate git-pre-commit --task pre-commit --write"
 
 [tasks.verify]
 description = "Run full project verification (linters + Go tests + addon build + mct validate)"
