@@ -5,21 +5,24 @@ import {
 	type EngineEffect,
 	FlightIntent,
 	Location,
+	Telemetry,
+	Vehicle,
+	View,
 } from "./components.ts"
 import type { EntityId, SystemFn } from "./ecs.ts"
+import { raycastOrbitPlanet } from "./orbit-nav.ts"
 import type { PlanetRegistry } from "./planet-registry.ts"
-import {
-	geoToOrbitOffset,
-	geoToSurface,
-	orbitPointToGeo,
-	surfaceToGeo,
-} from "./projection.ts"
-import type { PlanetDefinition, Vec3 } from "./types.ts"
+import { geoToSurface, orbitPointToGeo, surfaceToGeo } from "./projection.ts"
+import type { PlanetDefinition } from "./types.ts"
 
 const TRANSITION_COOLDOWN_SECONDS = 2.0
-const ORBIT_DEPARTURE_MARGIN = 6.0
 const OXYGEN_DRAIN_PER_SECOND = 4.0
 const OXYGEN_REFILL_PER_SECOND = 20.0
+const SUFFOCATION_DAMAGE_INTERVAL = 1.0
+const HUD_REFRESH_INTERVAL = 0.5
+const ROCKET_INITIAL_SPEED = 0.6
+const ROCKET_ACCEL_PER_SECOND = 1.4
+const ROCKET_MAX_SPEED = 3.2
 
 function emitOrbitArrival(
 	effects: EngineEffect[],
@@ -28,19 +31,6 @@ function emitOrbitArrival(
 	body: BodyStateComponent,
 	fromPlanet: PlanetDefinition | undefined,
 ): void {
-	let targetPos: Vec3 = { ...registry.orbit.spawn }
-	if (fromPlanet) {
-		const offset = geoToOrbitOffset(
-			body.lastGeo,
-			fromPlanet.orbit.captureRadius + ORBIT_DEPARTURE_MARGIN,
-		)
-		targetPos = {
-			x: fromPlanet.orbit.center.x + offset.x,
-			y: fromPlanet.orbit.center.y + offset.y,
-			z: fromPlanet.orbit.center.z + offset.z,
-		}
-	}
-
 	body.mode = "orbit"
 	body.planetId = null
 	body.transitionCooldownSeconds = TRANSITION_COOLDOWN_SECONDS
@@ -51,7 +41,7 @@ function emitOrbitArrival(
 			kind: "teleport",
 			entityId,
 			dimensionId: registry.orbit.dimensionId,
-			pos: targetPos,
+			pos: { ...registry.orbit.spawn },
 			fade: true,
 			reason: fromPlanet
 				? `Entered orbit above ${fromPlanet.id} (${body.lastGeo.lat.toFixed(1)}, ${body.lastGeo.lon.toFixed(1)})`
@@ -86,6 +76,58 @@ function emitSurfaceLanding(
 	)
 }
 
+export function createFlightSystem(
+	registry: PlanetRegistry,
+	effects: EngineEffect[],
+): SystemFn {
+	return (ecs, dtSeconds) => {
+		for (const [entityId, loc] of ecs.query(Location)) {
+			const vehicle = ecs.get(entityId, Vehicle)
+			const inOrbit = registry.isOrbitDimension(loc.dimensionId)
+			const currentPlanet = registry.getByDimension(loc.dimensionId)
+
+			if (vehicle) {
+				const reachedCeiling =
+					currentPlanet !== undefined &&
+					loc.pos.y >= currentPlanet.atmosphereTopY
+				if (!vehicle.ridingRocket || inOrbit || reachedCeiling) {
+					vehicle.launching = false
+					vehicle.thrustSpeed = 0
+				} else if (vehicle.launching) {
+					const base =
+						vehicle.thrustSpeed > 0 ? vehicle.thrustSpeed : ROCKET_INITIAL_SPEED
+					vehicle.thrustSpeed = Math.min(
+						ROCKET_MAX_SPEED,
+						base + ROCKET_ACCEL_PER_SECOND * dtSeconds,
+					)
+					effects.push({
+						kind: "rocket-thrust",
+						entityId,
+						verticalSpeed: vehicle.thrustSpeed,
+					})
+				}
+			}
+
+			const telemetry = ecs.get(entityId, Telemetry)
+			if (!telemetry) {
+				continue
+			}
+
+			if (inOrbit) {
+				const view = ecs.get(entityId, View)
+				const hit = view
+					? raycastOrbitPlanet(registry, view.eyePos, view.dir)
+					: undefined
+				telemetry.targetedPlanetId = hit ? hit.planet.id : null
+				telemetry.targetedGeo = hit ? hit.geo : null
+			} else {
+				telemetry.targetedPlanetId = null
+				telemetry.targetedGeo = null
+			}
+		}
+	}
+}
+
 export function createTransitionSystem(
 	registry: PlanetRegistry,
 	effects: EngineEffect[],
@@ -104,6 +146,7 @@ export function createTransitionSystem(
 				)
 			}
 
+			const wasOrbit = body.mode === "orbit"
 			const currentPlanet = registry.getByDimension(loc.dimensionId)
 			const inOrbit = registry.isOrbitDimension(loc.dimensionId)
 
@@ -111,16 +154,28 @@ export function createTransitionSystem(
 				body.mode = "surface"
 				body.planetId = currentPlanet.id
 				body.lastGeo = surfaceToGeo(currentPlanet, loc.pos.x, loc.pos.z)
+				if (wasOrbit) {
+					effects.push({ kind: "set-orbit-fog", entityId, enabled: false })
+				}
 			} else if (inOrbit) {
 				body.mode = "orbit"
 				body.planetId = null
 			}
 
-			// 1. Explicit flight intent (commands / ship controls) bypasses passive cooldown.
+			const resetVehicleOnTransition = (): void => {
+				const vehicle = ecs.get(entityId, Vehicle)
+				if (vehicle) {
+					vehicle.launching = false
+					vehicle.thrustSpeed = 0
+				}
+			}
+
+			// 1. Explicit flight intent (commands / flight computer) bypasses passive cooldown.
 			const intent = ecs.get(entityId, FlightIntent)
 			if (intent) {
 				ecs.remove(entityId, FlightIntent)
 				if (intent.forceOrbit) {
+					resetVehicleOnTransition()
 					emitOrbitArrival(effects, entityId, registry, body, currentPlanet)
 					continue
 				}
@@ -131,6 +186,7 @@ export function createTransitionSystem(
 							`FlightIntent references unknown planet: ${intent.targetPlanetId}`,
 						)
 					}
+					resetVehicleOnTransition()
 					const geo = intent.landingGeo ?? body.lastGeo
 					emitSurfaceLanding(effects, entityId, body, target, geo)
 					continue
@@ -143,6 +199,7 @@ export function createTransitionSystem(
 
 			// 2. Passive surface -> orbit transition when crossing atmosphere ceiling.
 			if (currentPlanet && loc.pos.y >= currentPlanet.atmosphereTopY) {
+				resetVehicleOnTransition()
 				emitOrbitArrival(effects, entityId, registry, body, currentPlanet)
 				continue
 			}
@@ -151,6 +208,7 @@ export function createTransitionSystem(
 			if (inOrbit) {
 				const captured = registry.findCapturePlanet(loc.pos)
 				if (captured) {
+					resetVehicleOnTransition()
 					const geo = orbitPointToGeo(captured, loc.pos)
 					emitSurfaceLanding(effects, entityId, body, captured, geo)
 				}
@@ -166,40 +224,98 @@ export function createPhysicsSystem(
 	return (ecs, dtSeconds) => {
 		for (const [entityId, loc] of ecs.query(Location)) {
 			const planet = registry.getByDimension(loc.dimensionId)
-			const gravityScale = planet ? planet.gravity : 0.0
-			if (gravityScale < 0.99 && gravityScale > 0) {
-				effects.push({ kind: "apply-gravity", entityId, gravityScale })
+			const inOrbit = registry.isOrbitDimension(loc.dimensionId)
+			if (inOrbit) {
+				effects.push({ kind: "apply-orbit-zero-g", entityId })
+			} else if (planet && planet.gravity < 0.99 && planet.gravity > 0) {
+				effects.push({
+					kind: "apply-gravity",
+					entityId,
+					gravityScale: planet.gravity,
+				})
 			}
 
 			const atmo = ecs.get(entityId, Atmosphere)
-			if (!atmo) {
+			if (atmo) {
+				const breathable = planet ? planet.breathable : false
+				const prevSuffocating = atmo.suffocating
+
+				if (breathable || atmo.hasSuit) {
+					atmo.oxygen = Math.min(
+						atmo.maxOxygen,
+						atmo.oxygen + OXYGEN_REFILL_PER_SECOND * dtSeconds,
+					)
+					atmo.suffocating = false
+					atmo.suffocationTickAccum = 0
+				} else {
+					atmo.oxygen = Math.max(
+						0,
+						atmo.oxygen - OXYGEN_DRAIN_PER_SECOND * dtSeconds,
+					)
+					atmo.suffocating = atmo.oxygen === 0
+					if (atmo.suffocating) {
+						atmo.suffocationTickAccum += dtSeconds
+						if (atmo.suffocationTickAccum >= SUFFOCATION_DAMAGE_INTERVAL) {
+							atmo.suffocationTickAccum -= SUFFOCATION_DAMAGE_INTERVAL
+							effects.push({ kind: "suffocation-damage", entityId, amount: 1 })
+						}
+					}
+				}
+
+				if (atmo.suffocating && !prevSuffocating) {
+					effects.push({
+						kind: "oxygen-alert",
+						entityId,
+						oxygen: atmo.oxygen,
+						suffocating: true,
+					})
+				}
+			}
+
+			const telemetry = ecs.get(entityId, Telemetry)
+			const vehicle = ecs.get(entityId, Vehicle)
+			if (!telemetry) {
 				continue
 			}
 
-			const breathable = planet ? planet.breathable : false
-			const prevSuffocating = atmo.suffocating
+			telemetry.hudCooldownSeconds = Math.max(
+				0,
+				telemetry.hudCooldownSeconds - dtSeconds,
+			)
+			const needsHud =
+				inOrbit ||
+				(planet !== undefined && !planet.breathable) ||
+				Boolean(vehicle?.ridingRocket)
 
-			if (breathable || atmo.hasSuit) {
-				atmo.oxygen = Math.min(
-					atmo.maxOxygen,
-					atmo.oxygen + OXYGEN_REFILL_PER_SECOND * dtSeconds,
-				)
-				atmo.suffocating = false
-			} else {
-				atmo.oxygen = Math.max(
-					0,
-					atmo.oxygen - OXYGEN_DRAIN_PER_SECOND * dtSeconds,
-				)
-				atmo.suffocating = atmo.oxygen === 0
-			}
+			if (needsHud && telemetry.hudCooldownSeconds === 0) {
+				telemetry.hudCooldownSeconds = HUD_REFRESH_INTERVAL
+				let o2Part = ""
+				if (atmo) {
+					if (atmo.suffocating) {
+						o2Part = "NO O2! EQUIP SPACE HELMET"
+					} else {
+						o2Part = `O2:${Math.round(atmo.oxygen)}%${atmo.hasSuit ? " [SUIT]" : ""}`
+					}
+				}
 
-			if (atmo.suffocating && !prevSuffocating) {
-				effects.push({
-					kind: "oxygen-alert",
-					entityId,
-					oxygen: atmo.oxygen,
-					suffocating: true,
-				})
+				let text: string
+				if (inOrbit) {
+					const targetPart =
+						telemetry.targetedPlanetId && telemetry.targetedGeo
+							? `Target: ${telemetry.targetedPlanetId} (${telemetry.targetedGeo.lat.toFixed(1)}, ${telemetry.targetedGeo.lon.toFixed(1)})`
+							: "Look at Earth/Moon sphere"
+					text = `ORBIT | ${targetPart} | ${o2Part}`
+				} else if (vehicle?.launching && planet) {
+					text = `LAUNCH Y:${Math.round(loc.pos.y)}/${planet.atmosphereTopY} | ${o2Part}`
+				} else if (vehicle?.ridingRocket) {
+					text = `ROCKET READY — use Flight Computer or /world:launch | ${o2Part}`
+				} else if (planet) {
+					text = `${planet.id.toUpperCase()} g:${planet.gravity} | ${o2Part}`
+				} else {
+					text = o2Part
+				}
+
+				effects.push({ kind: "hud-update", entityId, text })
 			}
 		}
 	}

@@ -2,7 +2,7 @@
 	"format_version": 2,
 	"header": {
 		"name": "World Planets (RP)",
-		"description": "Planets Resource Pack for Minecraft Bedrock 26.x (Spike 1B)",
+		"description": "Planets Resource Pack for Minecraft Bedrock 26.x",
 		"uuid": "f4df435d-65bf-4b2d-af54-9a53303e8ed9",
 		"version": [0, 1, 0],
 		"min_engine_version": [1, 26, 50]

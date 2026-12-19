@@ -97,6 +97,26 @@ export class PlanetRegistry {
 			this.#byId.set(planet.id, planet)
 			this.#byDimension.set(planet.dimensionId, planet)
 		}
+
+		for (let i = 0; i < this.#list.length; i += 1) {
+			const a = this.#list[i]
+			if (!a) {
+				continue
+			}
+			for (let j = i + 1; j < this.#list.length; j += 1) {
+				const b = this.#list[j]
+				if (!b) {
+					continue
+				}
+				const sep = distance3(a.orbit.center, b.orbit.center)
+				const minSep = a.orbit.captureRadius + b.orbit.captureRadius
+				if (sep <= minSep) {
+					throw new Error(
+						`Invalid planet config: orbit capture spheres of ${a.id} and ${b.id} overlap (${sep.toFixed(1)} <= ${minSep})`,
+					)
+				}
+			}
+		}
 	}
 
 	all(): readonly PlanetDefinition[] {

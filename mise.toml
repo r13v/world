@@ -62,7 +62,7 @@ description = "Run all linters (TypeScript + Go)"
 depends = ["lint:ts", "lint:go"]
 
 [tasks."addon:assets"]
-description = "Generate procedural planet sphere geometry and textures into addon/packs/RP/"
+description = "Generate procedural planet/rocket geometry, textures, and item icons into addon/packs/RP/"
 run = "pnpm run addon:assets"
 
 [tasks."addon:build"]

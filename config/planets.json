@@ -43,7 +43,7 @@
 			"breathable": false,
 			"orbit": {
 				"entityId": "world:planet_moon",
-				"center": { "x": 30, "y": 76, "z": 22 },
+				"center": { "x": 44, "y": 78, "z": 18 },
 				"radius": 7,
 				"captureRadius": 12
 			}

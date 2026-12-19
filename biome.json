@@ -11,7 +11,7 @@
 			"**",
 			"!!.vscode",
 			"!pnpm-lock.yaml",
-			"!addon/packs/RP/models/entity/planet_sphere.geo.json"
+			"!addon/packs/RP/models/entity/*.geo.json"
 		]
 	},
 	"formatter": {

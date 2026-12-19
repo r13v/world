@@ -56,4 +56,5 @@ Add-On состоит из двух папок (при упаковке — ар
 
 ## Непроверенные пункты (живой клиент RenderDragon)
 
-- Визуальная проверка в живом RenderDragon `26.65`: отсечение (culling / `visible_bounds`) 200-кубовой сферы и космический туман `world:orbit_fog` на Орбите, а также открытие `dist/worlds/spike-1c.mcworld` в клиенте.
+- Визуальная проверка в живом RenderDragon `26.65`: отсечение (culling / `visible_bounds`) 200-кубовой сферы и космический туман `world:orbit_fog` на Орбите, а также открытие `dist/worlds/polygon-japan-moon.mcworld` в клиенте.
+- Проверка игрового цикла M4 на живом клиенте `26.65`: посадка в `world:rocket` и вертикальный `rocket.teleport` с пассажиром, слот `slot.armor.head` у `world:space_helmet`, частицы `basic_flame_particle` / `campfire_smoke_particle` и невесомость на Орбите в режиме Survival.

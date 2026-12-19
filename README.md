@@ -34,8 +34,10 @@
 Основные задачи:
 
 ```bash
-mise tasks              # список всех задач проекта
-mise run verify         # полная проверка: tsc + Biome + Knip + golangci-lint
-mise run check:changed  # быстрая проверка Biome по изменённым файлам
-mise run check:fix      # автоисправление форматирования и импортов через Biome
+mise tasks                  # список всех задач проекта
+mise run verify             # полная проверка: tsc + Biome + Knip + тесты TS/Go + golangci-lint + mct validate
+mise run worldgen:polygon   # сборка самодостаточного dist/worlds/polygon-japan-moon.mcworld
+mise run addon:deploy       # сборка и копирование BP/RP в локальный Bedrock
+mise run check:changed      # быстрая проверка Biome по изменённым файлам
+mise run check:fix          # автоисправление форматирования и импортов через Biome
 ```

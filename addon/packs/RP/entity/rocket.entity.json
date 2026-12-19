@@ -1,0 +1,18 @@
+{
+	"format_version": "1.26.60",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "world:rocket",
+			"materials": {
+				"default": "entity"
+			},
+			"textures": {
+				"default": "textures/entity/rocket"
+			},
+			"geometry": {
+				"default": "geometry.world_rocket"
+			},
+			"render_controllers": ["controller.render.world_rocket"]
+		}
+	}
+}

@@ -2,7 +2,7 @@
 	"format_version": 2,
 	"header": {
 		"name": "World Planets (BP)",
-		"description": "Planets Add-On for Minecraft Bedrock 26.x (Spike 1A)",
+		"description": "Planets Add-On for Minecraft Bedrock 26.x",
 		"uuid": "98991973-fb17-450f-a372-a70e0cf752f3",
 		"version": [0, 1, 0],
 		"min_engine_version": [1, 26, 50]

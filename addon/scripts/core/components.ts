@@ -20,6 +20,24 @@ export interface AtmosphereComponent {
 	maxOxygen: number
 	hasSuit: boolean
 	suffocating: boolean
+	suffocationTickAccum: number
+}
+
+export interface VehicleComponent {
+	ridingRocket: boolean
+	launching: boolean
+	thrustSpeed: number
+}
+
+export interface ViewComponent {
+	eyePos: Vec3
+	dir: Vec3
+}
+
+export interface TelemetryComponent {
+	hudCooldownSeconds: number
+	targetedPlanetId: string | null
+	targetedGeo: GeoCoord | null
 }
 
 export interface FlightIntentComponent {
@@ -43,6 +61,10 @@ export type EngineEffect =
 			enabled: boolean
 	  }
 	| {
+			kind: "apply-orbit-zero-g"
+			entityId: EntityId
+	  }
+	| {
 			kind: "apply-gravity"
 			entityId: EntityId
 			gravityScale: number
@@ -53,9 +75,27 @@ export type EngineEffect =
 			oxygen: number
 			suffocating: boolean
 	  }
+	| {
+			kind: "suffocation-damage"
+			entityId: EntityId
+			amount: number
+	  }
+	| {
+			kind: "rocket-thrust"
+			entityId: EntityId
+			verticalSpeed: number
+	  }
+	| {
+			kind: "hud-update"
+			entityId: EntityId
+			text: string
+	  }
 
 export const Location = defineComponent<LocationComponent>("Location")
 export const BodyState = defineComponent<BodyStateComponent>("BodyState")
 export const Atmosphere = defineComponent<AtmosphereComponent>("Atmosphere")
+export const Vehicle = defineComponent<VehicleComponent>("Vehicle")
+export const View = defineComponent<ViewComponent>("View")
+export const Telemetry = defineComponent<TelemetryComponent>("Telemetry")
 export const FlightIntent =
 	defineComponent<FlightIntentComponent>("FlightIntent")

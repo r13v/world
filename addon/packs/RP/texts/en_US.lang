@@ -1,0 +1,7 @@
+entity.world:rocket.name=Orbital Rocket
+entity.world:planet_earth.name=Earth
+entity.world:planet_moon.name=Moon
+action.interact.world_board_rocket=Board Rocket
+item.world:rocket_placer.name=Deployable Rocket
+item.world:flight_computer.name=Flight Computer
+item.world:space_helmet.name=Space Suit Helmet

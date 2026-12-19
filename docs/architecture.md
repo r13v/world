@@ -53,9 +53,9 @@ flowchart TB
 
 - **Запрещено импортировать `@minecraft/server` и `@minecraft/server-ui`.**
 - Содержит минималистичный ECS без тяжёлых фреймворков:
-  - `World` (реестр сущностей, хранилище компонентов, планировщик систем по тикам).
-  - `Components` (чистые структуры данных: `Transform`, `BodyState`, `GravityProfile`, `OxygenState`, `VehicleState`, `OrbitTarget`, `TransitionState`).
-  - `Systems` (детерминированные функции обновления: `GravitySystem`, `AtmosphereSystem`, `FlightSystem`, `TransitionSystem`, `OrbitNavigationSystem`).
+  - `World` (`EcsWorld` — реестр сущностей, хранилище компонентов, планировщик систем по тикам).
+  - `Components` (чистые структуры данных: `Location`, `BodyState`, `Atmosphere`, `Vehicle`, `View`, `Telemetry`, `FlightIntent`).
+  - `Systems` (детерминированные функции обновления: `FlightSystem`, `TransitionSystem`, `PhysicsSystem`, плюс модуль `orbit-nav.ts`).
 - Содержит чистую математику проекции `(x, z) <-> (lat, lon)` и валидацию реестра планет.
 
 ### 3.2. Адаптер Bedrock (`addon/scripts/bedrock/`)

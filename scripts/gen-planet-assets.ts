@@ -11,7 +11,14 @@ const MODEL_PATH = path.join(
 	"entity",
 	"planet_sphere.geo.json",
 )
+const ROCKET_MODEL_PATH = path.join(
+	RP_DIR,
+	"models",
+	"entity",
+	"rocket.geo.json",
+)
 const TEXTURES_DIR = path.join(RP_DIR, "textures", "entity")
+const ITEM_TEXTURES_DIR = path.join(RP_DIR, "textures", "items")
 
 const SPHERE_RADIUS_UNITS = 160 // 16 units = 1 block => 10-block radius (20-block diameter at scale 1.0)
 const LON_SEGMENTS = 20
@@ -384,10 +391,206 @@ function generatePackIcon(): Buffer {
 	return encodeRgbaPng(size, size, rgba)
 }
 
+function generateRocketGeo(): object {
+	const uvBox = (u: number, v: number): CubeDef["uv"] => {
+		const f: FaceUv = { uv: [u, v], uv_size: [14, 14] }
+		return { north: f, south: f, east: f, west: f, up: f, down: f }
+	}
+	const white = uvBox(1, 1)
+	const red = uvBox(17, 1)
+	const steel = uvBox(33, 1)
+	const visor = uvBox(49, 1)
+
+	const makeCube = (
+		origin: [number, number, number],
+		size: [number, number, number],
+		uv: CubeDef["uv"],
+	) => ({ origin, size, uv })
+
+	const cubes = [
+		// Engine nozzle bell
+		makeCube([-5, 0, -5], [10, 8, 10], steel),
+		// Lower booster ring (red accent)
+		makeCube([-8, 8, -8], [16, 8, 16], red),
+		// Main white hull
+		makeCube([-8, 16, -8], [16, 28, 16], white),
+		// Cockpit dark-blue window
+		makeCube([-5, 32, -8.5], [10, 8, 1], visor),
+		// Upper red band
+		makeCube([-7, 44, -7], [14, 8, 14], red),
+		// Tapered white nose cone
+		makeCube([-5, 52, -5], [10, 10, 10], white),
+		// Red tip + antenna
+		makeCube([-3, 62, -3], [6, 8, 6], red),
+		makeCube([-1, 70, -1], [2, 8, 2], steel),
+		// 4 stabilizer fins
+		makeCube([-14, 4, -2], [6, 16, 4], red),
+		makeCube([8, 4, -2], [6, 16, 4], red),
+		makeCube([-2, 4, -14], [4, 16, 6], red),
+		makeCube([-2, 4, 8], [4, 16, 6], red),
+	]
+
+	return {
+		format_version: "1.12.0",
+		"minecraft:geometry": [
+			{
+				description: {
+					identifier: "geometry.world_rocket",
+					texture_width: 64,
+					texture_height: 64,
+					visible_bounds_width: 4,
+					visible_bounds_height: 6,
+					visible_bounds_offset: [0, 2.5, 0],
+				},
+				bones: [
+					{
+						name: "rocket",
+						pivot: [0, 0, 0],
+						cubes,
+					},
+				],
+			},
+		],
+	}
+}
+
+function generateRocketTexture(): Buffer {
+	const size = 64
+	const rgba = new Uint8Array(size * size * 4)
+	const swatches: [number, number, number][] = [
+		[236, 240, 246], // 0..15: white hull
+		[208, 44, 44], // 16..31: red fins/bands
+		[74, 80, 92], // 32..47: dark steel nozzle
+		[38, 140, 210], // 48..63: cockpit visor
+	]
+	for (let y = 0; y < size; y += 1) {
+		for (let x = 0; x < size; x += 1) {
+			const idx = (y * size + x) * 4
+			const swatch = swatches[Math.min(3, Math.floor(x / 16))] ?? [
+				236, 240, 246,
+			]
+			const panelShade = (x + y) % 8 === 0 ? -10 : 0
+			rgba[idx] = Math.max(0, Math.min(255, swatch[0] + panelShade))
+			rgba[idx + 1] = Math.max(0, Math.min(255, swatch[1] + panelShade))
+			rgba[idx + 2] = Math.max(0, Math.min(255, swatch[2] + panelShade))
+			rgba[idx + 3] = 255
+		}
+	}
+	return encodeRgbaPng(size, size, rgba)
+}
+
+function renderPixelIcon(
+	grid: string[],
+	palette: Record<string, [number, number, number, number]>,
+): Buffer {
+	const size = 16
+	const rgba = new Uint8Array(size * size * 4)
+	for (let y = 0; y < size; y += 1) {
+		const row = grid[y] ?? ""
+		for (let x = 0; x < size; x += 1) {
+			const ch = row[x] ?? "."
+			const col = palette[ch] ?? [0, 0, 0, 0]
+			const idx = (y * size + x) * 4
+			rgba[idx] = col[0]
+			rgba[idx + 1] = col[1]
+			rgba[idx + 2] = col[2]
+			rgba[idx + 3] = col[3]
+		}
+	}
+	return encodeRgbaPng(size, size, rgba)
+}
+
+function generateItemIcons(): {
+	rocketPlacer: Buffer
+	flightComputer: Buffer
+	spaceHelmet: Buffer
+} {
+	const p: Record<string, [number, number, number, number]> = {
+		".": [0, 0, 0, 0],
+		W: [238, 242, 248, 255],
+		R: [216, 46, 46, 255],
+		B: [46, 152, 224, 255],
+		G: [82, 88, 102, 255],
+		D: [24, 30, 44, 255],
+		E: [54, 224, 132, 255],
+		Y: [255, 194, 52, 255],
+	}
+
+	const rocketPlacer = renderPixelIcon(
+		[
+			".......R........",
+			"......RRR.......",
+			"......WWW.......",
+			".....WWWWW......",
+			".....WWBWW......",
+			".....WWBWW......",
+			".....WWWWW......",
+			".....RRRRR......",
+			"....RWWWWWR.....",
+			"...RRWWWWWRR....",
+			"...RRWWWWWRR....",
+			"...R.GGGGG.R....",
+			".....GGGGG......",
+			"......YYY.......",
+			".......Y........",
+			"................",
+		],
+		p,
+	)
+
+	const flightComputer = renderPixelIcon(
+		[
+			"................",
+			"..GGGGGGGGGGGG..",
+			".GDDDDDDDDDDDDG.",
+			".GDEEEEDDBBBBDG.",
+			".GDEDDDDBBBBBGG.",
+			".GDEEEEDDBBBBDG.",
+			".GDDDDDDDDDDDDG.",
+			".GDDDDDDDDDDDDG.",
+			".GGRRGGEEGGYYGG.",
+			".GDDDDDDDDDDDDG.",
+			".GWWWWGWWWWWWWG.",
+			".GDDDDDDDDDDDDG.",
+			"..GGGGGGGGGGGG..",
+			"................",
+			"................",
+			"................",
+		],
+		p,
+	)
+
+	const spaceHelmet = renderPixelIcon(
+		[
+			"................",
+			"....WWWWWWWW....",
+			"...WWWWWWWWWW...",
+			"..WWWWWWWWWWWW..",
+			"..WWBBBBBBBBWW..",
+			"..WBBBBBBBBBBW..",
+			"..WBBWWBBBBBBW..",
+			"..WBBBBBBBBBBW..",
+			"..WWBBBBBBBBWW..",
+			"..WWWWWWWWWWWW..",
+			"..WWGGGGGGGGWW..",
+			"...WRRRRRRRRW...",
+			"....GGGGGGGG....",
+			"................",
+			"................",
+			"................",
+		],
+		p,
+	)
+
+	return { rocketPlacer, flightComputer, spaceHelmet }
+}
+
 await mkdir(path.dirname(MODEL_PATH), { recursive: true })
 await mkdir(TEXTURES_DIR, { recursive: true })
+await mkdir(ITEM_TEXTURES_DIR, { recursive: true })
 
 await writeFile(MODEL_PATH, `${JSON.stringify(generateSphereGeo())}\n`)
+await writeFile(ROCKET_MODEL_PATH, `${JSON.stringify(generateRocketGeo())}\n`)
 await writeFile(
 	path.join(TEXTURES_DIR, "planet_earth.png"),
 	generateEarthTexture(),
@@ -396,10 +599,27 @@ await writeFile(
 	path.join(TEXTURES_DIR, "planet_moon.png"),
 	generateMoonTexture(),
 )
+await writeFile(path.join(TEXTURES_DIR, "rocket.png"), generateRocketTexture())
+
+const icons = generateItemIcons()
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "rocket_placer.png"),
+	icons.rocketPlacer,
+)
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "flight_computer.png"),
+	icons.flightComputer,
+)
+await writeFile(
+	path.join(ITEM_TEXTURES_DIR, "space_helmet.png"),
+	icons.spaceHelmet,
+)
 
 const iconPng = generatePackIcon()
 await writeFile(path.join(BP_DIR, "pack_icon.png"), iconPng)
 await writeFile(path.join(RP_DIR, "pack_icon.png"), iconPng)
 
-console.log(`Generated ${MODEL_PATH}`)
-console.log(`Generated Earth/Moon textures and BP/RP pack_icon.png`)
+console.log(`Generated ${MODEL_PATH} and ${ROCKET_MODEL_PATH}`)
+console.log(
+	`Generated planet/rocket textures, item icons, and BP/RP pack_icon.png`,
+)

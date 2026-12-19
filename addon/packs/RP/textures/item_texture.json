@@ -1,0 +1,15 @@
+{
+	"resource_pack_name": "world_planets",
+	"texture_name": "atlas.items",
+	"texture_data": {
+		"world_rocket_placer": {
+			"textures": ["textures/items/rocket_placer"]
+		},
+		"world_flight_computer": {
+			"textures": ["textures/items/flight_computer"]
+		},
+		"world_space_helmet": {
+			"textures": ["textures/items/space_helmet"]
+		}
+	}
+}
