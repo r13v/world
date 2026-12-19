@@ -33,10 +33,6 @@
 			"minecraft:movement.basic": {},
 			"minecraft:jump.static": {},
 			"minecraft:physics": {},
-			"minecraft:pushable": {
-				"is_pushable": true,
-				"is_pushable_by_piston": true
-			},
 			"minecraft:attack": {
 				"damage": 4
 			},
@@ -56,7 +52,7 @@
 			},
 			"minecraft:behavior.look_at_player": {
 				"priority": 5,
-				"look_distance": 10.0
+				"look_distance": 10
 			}
 		}
 	}

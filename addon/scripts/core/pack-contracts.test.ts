@@ -227,4 +227,37 @@ describe("Bedrock pack cross-file contracts", () => {
 			)
 		}
 	})
+
+	it("forbids removed minecraft:pushable in 1.26.60 BP entities and enforces 1.16.100 on RP fogs", () => {
+		const entityDir = path.join(BP_DIR, "entities")
+		for (const name of readdirSync(entityDir)) {
+			if (!name.endsWith(".json")) {
+				continue
+			}
+			const parsed = readJson<{
+				"minecraft:entity"?: { components?: Record<string, unknown> }
+			}>(path.join(entityDir, name))
+			const comps = parsed["minecraft:entity"]?.components ?? {}
+			assert.equal(
+				"minecraft:pushable" in comps,
+				false,
+				`${name} must not declare minecraft:pushable (rejected by Bedrock 26.65 schema)`,
+			)
+		}
+
+		const fogDir = path.join(RP_DIR, "fogs")
+		for (const name of readdirSync(fogDir)) {
+			if (!name.endsWith(".json")) {
+				continue
+			}
+			const parsed = readJson<{ format_version?: string }>(
+				path.join(fogDir, name),
+			)
+			assert.equal(
+				parsed.format_version,
+				"1.16.100",
+				`${name} must use format_version 1.16.100 for Bedrock fog validation`,
+			)
+		}
+	})
 })

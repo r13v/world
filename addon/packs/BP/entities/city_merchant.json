@@ -28,13 +28,9 @@
 				"has_gravity": true,
 				"has_collision": true
 			},
-			"minecraft:pushable": {
-				"is_pushable": false,
-				"is_pushable_by_piston": false
-			},
 			"minecraft:behavior.look_at_player": {
 				"priority": 1,
-				"look_distance": 10.0
+				"look_distance": 10
 			},
 			"minecraft:behavior.random_look_around": {
 				"priority": 2

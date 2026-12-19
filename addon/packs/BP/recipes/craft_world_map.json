@@ -5,10 +5,11 @@
 			"identifier": "world:craft_world_map"
 		},
 		"tags": ["crafting_table"],
-		"pattern": ["PPP", "PCP", "PPP"],
+		"pattern": ["PPP", "PCP", "PLP"],
 		"key": {
 			"P": { "item": "minecraft:paper" },
-			"C": { "item": "minecraft:compass" }
+			"C": { "item": "minecraft:compass" },
+			"L": { "item": "minecraft:lapis_lazuli" }
 		},
 		"result": {
 			"item": "world:world_map",
