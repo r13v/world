@@ -7,7 +7,12 @@
 	},
 	"files": {
 		"ignoreUnknown": true,
-		"includes": ["**", "!!.vscode", "!pnpm-lock.yaml"]
+		"includes": [
+			"**",
+			"!!.vscode",
+			"!pnpm-lock.yaml",
+			"!addon/packs/RP/models/entity/planet_sphere.geo.json"
+		]
 	},
 	"formatter": {
 		"enabled": true,

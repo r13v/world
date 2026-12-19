@@ -8,6 +8,7 @@
 		"node": ">=26 <27"
 	},
 	"scripts": {
+		"addon:assets": "node scripts/gen-planet-assets.ts",
 		"addon:build": "node scripts/build-addon.ts",
 		"addon:deploy": "node scripts/build-addon.ts --deploy",
 		"typecheck": "tsc --noEmit",

@@ -1,0 +1,13 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"animation.world_planet.spin": {
+			"loop": true,
+			"bones": {
+				"planet": {
+					"rotation": [0, "query.life_time * 3.0", 0]
+				}
+			}
+		}
+	}
+}

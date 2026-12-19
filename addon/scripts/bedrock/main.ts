@@ -15,6 +15,15 @@ const ORBIT_DIM_ID = "world:orbit"
 const MOON_DIM_ID = "world:moon"
 const EARTH_DIM_ID = "minecraft:overworld"
 
+const ORBIT_FOG_ID = "world:orbit_fog"
+const ORBIT_FOG_USER_ID = "world_orbit"
+
+const EARTH_ENTITY_ID = "world:planet_earth"
+const MOON_ENTITY_ID = "world:planet_moon"
+
+const EARTH_ORBIT_POS: Vector3 = { x: 0, y: 68, z: 42 }
+const MOON_ORBIT_POS: Vector3 = { x: 30, y: 76, z: 22 }
+
 const PAD_Y = 64
 const PAD_RADIUS = 2
 const MAX_CHUNK_WAIT_TICKS = 40
@@ -42,10 +51,46 @@ function resolveDimension(dimensionId: string): {
 	}
 }
 
+function applyOrbitFog(player: Player, enabled: boolean): void {
+	try {
+		if (enabled) {
+			player.runCommand(`fog @s remove ${ORBIT_FOG_USER_ID}`)
+			player.runCommand(`fog @s push ${ORBIT_FOG_ID} ${ORBIT_FOG_USER_ID}`)
+		} else {
+			player.runCommand(`fog @s remove ${ORBIT_FOG_USER_ID}`)
+		}
+	} catch (err) {
+		player.sendMessage(`[world] Fog command warning: ${formatError(err)}`)
+	}
+}
+
+function ensureOrbitPlanet(
+	player: Player,
+	dimension: Dimension,
+	entityId: string,
+	location: Vector3,
+): void {
+	const existing = dimension.getEntities({ type: entityId })
+	if (existing.length > 0) {
+		return
+	}
+	try {
+		dimension.spawnEntity(entityId, location)
+		player.sendMessage(
+			`[world] Spawned ${entityId} at (${location.x}, ${location.y}, ${location.z})`,
+		)
+	} catch (err) {
+		player.sendMessage(
+			`[world] ERROR spawning ${entityId}: ${formatError(err)}`,
+		)
+	}
+}
+
 function buildPadAndPlacePlayer(
 	player: Player,
 	dimension: Dimension,
 	blockTypeId: string,
+	onReady?: () => void,
 ): void {
 	let waitedTicks = 0
 	const intervalId = system.runInterval(() => {
@@ -72,10 +117,14 @@ function buildPadAndPlacePlayer(
 				dimension.getBlock({ x: dx, y: PAD_Y, z: dz })?.setType(blockTypeId)
 			}
 		}
-		player.teleport({ x: 0.5, y: PAD_Y + 1.5, z: 0.5 }, { dimension })
+		player.teleport(
+			{ x: 0.5, y: PAD_Y + 1.5, z: 0.5 },
+			{ dimension, rotation: { x: 0, y: 0 } },
+		)
 		player.sendMessage(
 			`[world] Arrived in ${dimension.id} on ${blockTypeId} pad`,
 		)
+		onReady?.()
 	}, 1)
 }
 
@@ -83,6 +132,7 @@ function teleportToVoidDimension(
 	player: Player,
 	dimensionId: string,
 	padBlockId: string,
+	onReady?: (dimension: Dimension) => void,
 ): void {
 	const { dimension, error } = resolveDimension(dimensionId)
 	if (!dimension) {
@@ -102,7 +152,9 @@ function teleportToVoidDimension(
 		fadeTime: { fadeInTime: 0.25, holdTime: 0.3, fadeOutTime: 0.4 },
 	})
 	player.teleport({ x: 0.5, y: PAD_Y + 2, z: 0.5 }, { dimension })
-	buildPadAndPlacePlayer(player, dimension, padBlockId)
+	buildPadAndPlacePlayer(player, dimension, padBlockId, () => {
+		onReady?.(dimension)
+	})
 }
 
 function handleDiag(origin: CustomCommandOrigin): CustomCommandResult {
@@ -117,10 +169,18 @@ function handleDiag(origin: CustomCommandOrigin): CustomCommandResult {
 	const orbit = resolveDimension(ORBIT_DIM_ID)
 	const moon = resolveDimension(MOON_DIM_ID)
 	const loc = player.location
+
+	let orbitEntitiesSummary = "n/a"
+	if (orbit.dimension) {
+		const earths = orbit.dimension.getEntities({ type: EARTH_ENTITY_ID }).length
+		const moons = orbit.dimension.getEntities({ type: MOON_ENTITY_ID }).length
+		orbitEntitiesSummary = `earth=${earths}, moon=${moons}`
+	}
+
 	const lines = [
-		`[world] Spike 1A diag`,
+		`[world] Spike 1A/1B diag`,
 		`  current: ${player.dimension.id} (${loc.x.toFixed(1)}, ${loc.y.toFixed(1)}, ${loc.z.toFixed(1)})`,
-		`  ${ORBIT_DIM_ID}: ${orbit.dimension ? "OK" : `ERR (${orbit.error ?? "unknown"})`}`,
+		`  ${ORBIT_DIM_ID}: ${orbit.dimension ? `OK (${orbitEntitiesSummary})` : `ERR (${orbit.error ?? "unknown"})`}`,
 		`  ${MOON_DIM_ID}: ${moon.dimension ? "OK" : `ERR (${moon.error ?? "unknown"})`}`,
 	]
 
@@ -146,9 +206,19 @@ function handleOrbit(origin: CustomCommandOrigin): CustomCommandResult {
 	}
 
 	system.run(() => {
-		if (player.isValid) {
-			teleportToVoidDimension(player, ORBIT_DIM_ID, "minecraft:tinted_glass")
+		if (!player.isValid) {
+			return
 		}
+		teleportToVoidDimension(
+			player,
+			ORBIT_DIM_ID,
+			"minecraft:tinted_glass",
+			(dimension) => {
+				applyOrbitFog(player, true)
+				ensureOrbitPlanet(player, dimension, EARTH_ENTITY_ID, EARTH_ORBIT_POS)
+				ensureOrbitPlanet(player, dimension, MOON_ENTITY_ID, MOON_ORBIT_POS)
+			},
+		)
 	})
 
 	return {
@@ -167,9 +237,11 @@ function handleMoon(origin: CustomCommandOrigin): CustomCommandResult {
 	}
 
 	system.run(() => {
-		if (player.isValid) {
-			teleportToVoidDimension(player, MOON_DIM_ID, "minecraft:stone")
+		if (!player.isValid) {
+			return
 		}
+		applyOrbitFog(player, false)
+		teleportToVoidDimension(player, MOON_DIM_ID, "minecraft:stone")
 	})
 
 	return {
@@ -198,6 +270,7 @@ function handleEarth(origin: CustomCommandOrigin): CustomCommandResult {
 			)
 			return
 		}
+		applyOrbitFog(player, false)
 		const target = savedEarthLocations.get(player.id) ?? { x: 0, y: 120, z: 0 }
 		player.camera.fade({
 			fadeColor: { red: 0, green: 0, blue: 0 },
@@ -266,7 +339,7 @@ system.beforeEvents.startup.subscribe((event) => {
 	registry.registerCommand(
 		{
 			name: "world:diag",
-			description: "Inspect Spike 1A custom dimensions and player coordinates",
+			description: "Inspect Spike 1A/1B custom dimensions and orbit entities",
 			permissionLevel: CommandPermissionLevel.Any,
 			cheatsRequired: false,
 		},
@@ -276,7 +349,7 @@ system.beforeEvents.startup.subscribe((event) => {
 	registry.registerCommand(
 		{
 			name: "world:orbit",
-			description: "Teleport to custom void dimension world:orbit",
+			description: "Teleport to world:orbit with 3D Earth and Moon spheres",
 			permissionLevel: CommandPermissionLevel.Any,
 			cheatsRequired: false,
 		},

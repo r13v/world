@@ -57,6 +57,10 @@ fi
 description = "Run all linters (TypeScript + Go)"
 depends = ["lint:ts", "lint:go"]
 
+[tasks."addon:assets"]
+description = "Generate procedural planet sphere geometry and textures into addon/packs/RP/"
+run = "pnpm run addon:assets"
+
 [tasks."addon:build"]
 description = "Build Bedrock Behavior Pack (and Resource Pack when present) into dist/"
 run = "pnpm run addon:build"
