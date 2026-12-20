@@ -454,9 +454,12 @@ func TestEarthAtlasMapAndStructureRoundTrip(t *testing.T) {
 	if err := nbt.UnmarshalEncoding(rawMap, &mapNBT, nbt.LittleEndian); err != nil {
 		t.Fatalf("unmarshal map_9001001: %v", err)
 	}
-	colors, ok := mapNBT["colors"].([]uint8)
-	if !ok || len(colors) != 65536 {
-		t.Fatalf("expected 65536 RGBA bytes in colors, got %T len=%d", mapNBT["colors"], len(colors))
+	colors, ok := mapNBT["colors"].([65536]uint8)
+	if !ok || colors[0] == 0 {
+		t.Fatalf("expected TAG_Byte_Array [65536]uint8 in colors, got %T", mapNBT["colors"])
+	}
+	if len(rawMap) != 65732 {
+		t.Fatalf("expected canonical 65732-byte Bedrock map NBT payload, got %d bytes", len(rawMap))
 	}
 	if mapNBT["mapLocked"] != uint8(1) || mapNBT["fullyExplored"] != uint8(1) || mapNBT["mapId"] != EarthAtlasMapID {
 		t.Fatalf("unexpected map metadata: locked=%v explored=%v id=%v", mapNBT["mapLocked"], mapNBT["fullyExplored"], mapNBT["mapId"])

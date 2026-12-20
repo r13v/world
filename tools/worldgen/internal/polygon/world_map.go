@@ -166,7 +166,9 @@ func WriteEarthAtlasMap(ldb *leveldb.DB, earthTexPath string, landmarks []config
 	}
 
 	payload := map[string]any{
-		"colors":            colors[:],
+		// Pass fixed-size [65536]uint8 (not slice) so gophertunnel/nbt encodes TAG_Byte_Array,
+		// matching Bedrock's MapItemSavedData schema; a slice encodes TAG_List<Byte> and crashes Bedrock.
+		"colors":            colors,
 		"decorations":       []any{},
 		"dimension":         uint8(0),
 		"fullyExplored":     uint8(1),
