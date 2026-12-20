@@ -81,11 +81,14 @@ func (s *rawLevelDBStore) StoreColumn(pos world.ChunkPos, dim world.Dimension, c
 
 // PatchOptions configures incremental planet patching into an existing Bedrock world directory.
 type PatchOptions struct {
-	WorldDir        string
-	Config          *config.PlanetsConfig
-	PlanetIDs       []string
-	BehaviorPackDir string
-	ResourcePackDir string
+	WorldDir         string
+	Config           *config.PlanetsConfig
+	PlanetIDs        []string
+	EarthTexturePNG  string
+	Landmarks        []config.LandmarkDefinition
+	MapStructurePath string
+	BehaviorPackDir  string
+	ResourcePackDir  string
 }
 
 type planetJob struct {
@@ -157,6 +160,17 @@ func PatchPlanets(opts PatchOptions) (retErr error) {
 
 	if err := writeCustomDimensionTablesDB(ldb, opts.Config); err != nil {
 		return err
+	}
+
+	if opts.EarthTexturePNG != "" {
+		if err := WriteEarthAtlasMap(ldb, opts.EarthTexturePNG, opts.Landmarks); err != nil {
+			return err
+		}
+	}
+	if opts.MapStructurePath != "" {
+		if err := WriteEarthAtlasStructure(opts.MapStructurePath); err != nil {
+			return err
+		}
 	}
 
 	if opts.BehaviorPackDir != "" {

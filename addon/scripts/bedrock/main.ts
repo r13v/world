@@ -103,7 +103,6 @@ import {
 import {
 	openRocketDestinationMenu,
 	openSpaceRemoteMenu,
-	openWorldMapMenu,
 	type SpaceRemoteDeps,
 } from "./remote-ui.ts"
 
@@ -124,9 +123,10 @@ const ROCKET_PLACER_ITEM_ID = "world:rocket_placer"
 const FLIGHT_COMPUTER_ITEM_ID = "world:flight_computer"
 const SPACE_HELMET_ITEM_ID = "world:space_helmet"
 const SPACE_REMOTE_ITEM_ID = "world:space_remote"
-const WORLD_MAP_ITEM_ID = "world:world_map"
+const FILLED_MAP_ITEM_ID = "minecraft:filled_map"
+const EARTH_ATLAS_STRUCTURE_ID = "world:earth_atlas_drop"
 const REMOTE_GRANTED_PROP = "world:remote_granted"
-const MAP_GRANTED_PROP = "world:map_granted"
+const ATLAS_GRANTED_PROP = "world:atlas_granted"
 const ORBIT_NUDGE_DISTANCE = 8
 
 const registry = new PlanetRegistry(rawPlanetsConfig as PlanetsConfig)
@@ -807,8 +807,29 @@ function grantSpaceKitToPlayer(player: Player): void {
 	container.addItem(new ItemStack(FLIGHT_COMPUTER_ITEM_ID, 1))
 	container.addItem(new ItemStack(SPACE_HELMET_ITEM_ID, 1))
 	container.addItem(new ItemStack(SPACE_REMOTE_ITEM_ID, 1))
-	container.addItem(new ItemStack(WORLD_MAP_ITEM_ID, 1))
+	grantRealMapsToPlayer(player)
 	player.sendMessage({ translate: "world.msg.kit_granted" })
+}
+
+function grantRealMapsToPlayer(player: Player): void {
+	try {
+		world.structureManager.place(
+			EARTH_ATLAS_STRUCTURE_ID,
+			player.dimension,
+			player.location,
+			{ includeBlocks: false, includeEntities: true },
+		)
+	} catch (err) {
+		player.sendMessage(
+			`[world] Earth Atlas structure warning: ${formatError(err)}`,
+		)
+	}
+	try {
+		player.runCommand("give @s empty_map 1 2")
+	} catch {
+		// Best-effort locator map grant.
+	}
+	player.sendMessage({ translate: "world.msg.maps_granted" })
 }
 
 function grantM8GadgetsToPlayer(player: Player): void {
@@ -869,6 +890,7 @@ const remoteDeps: SpaceRemoteDeps = {
 		startRocketLaunchTo(player, targetPlanetId)
 	},
 	grantSpaceKit: grantSpaceKitToPlayer,
+	grantMaps: grantRealMapsToPlayer,
 	grantM8GadgetsPack: grantM8GadgetsToPlayer,
 	toggleGameMode: (player) => {
 		const next =
@@ -923,15 +945,6 @@ const remoteDeps: SpaceRemoteDeps = {
 	callSpaceDog: (player) => {
 		summonOrCallSpaceDog(player, allDimensionIds)
 	},
-	getNearestEarthCities: (player) =>
-		findNearestCities(player.location.x, player.location.z, earthCityIndex, 5),
-	getGeoLabel: (player) => {
-		const entityId = ensurePlayerEntity(player)
-		const body = ecs.get(entityId, BodyState)
-		return body
-			? formatGeoCompact(body.lastGeo.lat, body.lastGeo.lon)
-			: "0°N 0°E"
-	},
 	getStatus: (player) => {
 		const entityId = ensurePlayerEntity(player)
 		const body = ecs.get(entityId, BodyState)
@@ -975,14 +988,6 @@ function triggerSpaceRemote(player: Player): void {
 	})
 }
 
-function triggerWorldMap(player: Player): void {
-	openWorldMapMenu(player, remoteDeps).catch((err: unknown) => {
-		if (player.isValid) {
-			player.sendMessage(`[world] ERROR opening World Map: ${formatError(err)}`)
-		}
-	})
-}
-
 function isHoldingWorldMap(player: Player): boolean {
 	const equippable = player.getComponent(EntityEquippableComponent.componentId)
 	if (!(equippable instanceof EntityEquippableComponent)) {
@@ -990,8 +995,9 @@ function isHoldingWorldMap(player: Player): boolean {
 	}
 	return (
 		equippable.getEquipment(EquipmentSlot.Mainhand)?.typeId ===
-			WORLD_MAP_ITEM_ID ||
-		equippable.getEquipment(EquipmentSlot.Offhand)?.typeId === WORLD_MAP_ITEM_ID
+			FILLED_MAP_ITEM_ID ||
+		equippable.getEquipment(EquipmentSlot.Offhand)?.typeId ===
+			FILLED_MAP_ITEM_ID
 	)
 }
 
@@ -1200,11 +1206,6 @@ world.afterEvents.itemUse.subscribe((event) => {
 		return
 	}
 
-	if (itemId === WORLD_MAP_ITEM_ID) {
-		triggerWorldMap(player)
-		return
-	}
-
 	if (itemId === MINING_LASER_ITEM_ID) {
 		fireMiningLaser(player)
 		return
@@ -1300,11 +1301,13 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 		player.setDynamicProperty(REMOTE_GRANTED_PROP, true)
 	}
 
-	if (!player.getDynamicProperty(MAP_GRANTED_PROP)) {
-		if (!hasItem(WORLD_MAP_ITEM_ID)) {
-			container.addItem(new ItemStack(WORLD_MAP_ITEM_ID, 1))
-		}
-		player.setDynamicProperty(MAP_GRANTED_PROP, true)
+	if (!player.getDynamicProperty(ATLAS_GRANTED_PROP)) {
+		player.setDynamicProperty(ATLAS_GRANTED_PROP, true)
+		system.runTimeout(() => {
+			if (player.isValid) {
+				grantRealMapsToPlayer(player)
+			}
+		}, 12)
 	}
 })
 
@@ -1646,6 +1649,33 @@ system.beforeEvents.startup.subscribe((event) => {
 			return {
 				status: CustomCommandStatus.Success,
 				message: "Calling Space Dog...",
+			}
+		},
+	)
+
+	registryCmd.registerCommand(
+		{
+			name: "world:map",
+			description: "Grant the real Earth Atlas map and a vanilla Locator Map",
+			permissionLevel: CommandPermissionLevel.Any,
+			cheatsRequired: false,
+		},
+		(origin) => {
+			const player = requirePlayer(origin)
+			if (!player) {
+				return {
+					status: CustomCommandStatus.Failure,
+					message: "Run this command as a player.",
+				}
+			}
+			system.run(() => {
+				if (player.isValid) {
+					grantRealMapsToPlayer(player)
+				}
+			})
+			return {
+				status: CustomCommandStatus.Success,
+				message: "Granting Earth Atlas + Locator Map...",
 			}
 		},
 	)

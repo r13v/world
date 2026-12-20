@@ -424,3 +424,53 @@ func TestPatchPlanetsAddsSaturnAndEuropaWithoutClobberingExistingData(t *testing
 		t.Fatalf("missing saturn/europa in DimensionNameIdTable: %#v", entries)
 	}
 }
+
+func TestEarthAtlasMapAndStructureRoundTrip(t *testing.T) {
+	tmp := t.TempDir()
+	worldDir := filepath.Join(tmp, "world")
+	if err := os.MkdirAll(filepath.Join(worldDir, "db"), 0o750); err != nil {
+		t.Fatalf("mkdir db: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(worldDir, "level.dat"), []byte("dummy"), 0o600); err != nil {
+		t.Fatalf("write dummy level.dat: %v", err)
+	}
+	structPath := filepath.Join(tmp, "earth_atlas_drop.mcstructure")
+
+	if err := PatchEarthAtlas(worldDir, "", structPath, nil); err != nil {
+		t.Fatalf("PatchEarthAtlas failed: %v", err)
+	}
+
+	ldb, err := leveldb.OpenFile(filepath.Join(worldDir, "db"), &opt.Options{ReadOnly: true})
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer func() { _ = ldb.Close() }()
+
+	rawMap, err := ldb.Get([]byte("map_9001001"), nil)
+	if err != nil {
+		t.Fatalf("missing map_9001001: %v", err)
+	}
+	var mapNBT map[string]any
+	if err := nbt.UnmarshalEncoding(rawMap, &mapNBT, nbt.LittleEndian); err != nil {
+		t.Fatalf("unmarshal map_9001001: %v", err)
+	}
+	colors, ok := mapNBT["colors"].([]uint8)
+	if !ok || len(colors) != 65536 {
+		t.Fatalf("expected 65536 RGBA bytes in colors, got %T len=%d", mapNBT["colors"], len(colors))
+	}
+	if mapNBT["mapLocked"] != uint8(1) || mapNBT["fullyExplored"] != uint8(1) || mapNBT["mapId"] != EarthAtlasMapID {
+		t.Fatalf("unexpected map metadata: locked=%v explored=%v id=%v", mapNBT["mapLocked"], mapNBT["fullyExplored"], mapNBT["mapId"])
+	}
+
+	rawStruct, err := os.ReadFile(structPath) //nolint:gosec // Test temp file path.
+	if err != nil {
+		t.Fatalf("read mcstructure: %v", err)
+	}
+	var structNBT map[string]any
+	if err := nbt.UnmarshalEncoding(rawStruct, &structNBT, nbt.LittleEndian); err != nil {
+		t.Fatalf("unmarshal mcstructure: %v", err)
+	}
+	if structNBT["format_version"] != int32(1) {
+		t.Fatalf("unexpected structure format_version: %v", structNBT["format_version"])
+	}
+}

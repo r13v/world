@@ -16,11 +16,12 @@ import (
 )
 
 func main() {
-	mode := flag.String("mode", "earth", "generation mode: earth | spike | patch-planets")
+	mode := flag.String("mode", "earth", "generation mode: earth | spike | patch-planets | patch-map | export-mcworld")
 	configPath := flag.String("config", "config/planets.json", "path to shared planets.json")
 	landmarksPath := flag.String("landmarks", "config/landmarks.json", "path to shared landmarks.json")
 	citiesPath := flag.String("cities", "", "optional path to additional cities.json")
 	planetsCSV := flag.String("planets", "saturn,europa", "comma-separated planet IDs for patch-planets mode")
+	mapStructPath := flag.String("map-structure", "", "optional output path for earth_atlas_drop.mcstructure")
 	demCache := flag.String("dem-cache", "data/raw/terrarium", "local cache directory for AWS Terrarium DEM tiles")
 	demZoom := flag.Int("dem-zoom", 3, "Terrarium tile zoom level (0..15; 3 covers global 2048px)")
 	outZip := flag.String("out", "dist/worlds/earth-moon-mars.mcworld", "output .mcworld archive path")
@@ -33,29 +34,64 @@ func main() {
 	attachPacks := flag.Bool("attach-packs", true, "write world_behavior_packs.json and world_resource_packs.json")
 	flag.Parse()
 
-	if err := run(*mode, *configPath, *landmarksPath, *citiesPath, *planetsCSV, *demCache, *demZoom, *worldName, *worldDir, *outZip, *previewPNG, *earthTexPNG, *bpDir, *rpDir, *attachPacks); err != nil {
+	if err := run(*mode, *configPath, *landmarksPath, *citiesPath, *planetsCSV, *mapStructPath, *demCache, *demZoom, *worldName, *worldDir, *outZip, *previewPNG, *earthTexPNG, *bpDir, *rpDir, *attachPacks); err != nil {
 		fmt.Fprintf(os.Stderr, "worldgen: %v\n", err)
 		os.Exit(1)
 	}
 }
 
 func run(
-	mode, configPath, landmarksPath, citiesPath, planetsCSV, demCache string,
+	mode, configPath, landmarksPath, citiesPath, planetsCSV, mapStructPath, demCache string,
 	demZoom int,
 	worldName, worldDir, outZip, previewPNG, earthTexPNG, bpDir, rpDir string,
 	attachPacks bool,
 ) error {
+	if mode == "patch-map" {
+		var landmarks []config.LandmarkDefinition
+		if landmarksPath != "" {
+			loaded, err := config.LoadLandmarks(landmarksPath)
+			if err != nil {
+				return err
+			}
+			landmarks = loaded
+		}
+		if err := polygon.PatchEarthAtlas(worldDir, earthTexPNG, mapStructPath, landmarks); err != nil {
+			return err
+		}
+		fmt.Printf("Patched Earth Atlas map_%d\n", polygon.EarthAtlasMapID)
+		return nil
+	}
+
+	if mode == "export-mcworld" {
+		if err := polygon.ExportShareableMCWorld(worldDir, outZip); err != nil {
+			return err
+		}
+		fmt.Printf("Exported shareable %s\n", outZip)
+		return nil
+	}
+
 	if mode == "patch-planets" {
 		cfg, err := config.Load(configPath)
 		if err != nil {
 			return err
 		}
+		var landmarks []config.LandmarkDefinition
+		if landmarksPath != "" {
+			loaded, err := config.LoadLandmarks(landmarksPath)
+			if err != nil {
+				return err
+			}
+			landmarks = loaded
+		}
 		err = polygon.PatchPlanets(polygon.PatchOptions{
-			WorldDir:        worldDir,
-			Config:          cfg,
-			PlanetIDs:       strings.Split(planetsCSV, ","),
-			BehaviorPackDir: bpDir,
-			ResourcePackDir: rpDir,
+			WorldDir:         worldDir,
+			Config:           cfg,
+			PlanetIDs:        strings.Split(planetsCSV, ","),
+			EarthTexturePNG:  earthTexPNG,
+			Landmarks:        landmarks,
+			MapStructurePath: mapStructPath,
+			BehaviorPackDir:  bpDir,
+			ResourcePackDir:  rpDir,
 		})
 		if err != nil {
 			return err

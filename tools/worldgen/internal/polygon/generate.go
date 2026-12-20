@@ -249,6 +249,12 @@ func Generate(opts Options) error {
 		return err
 	}
 
+	if opts.EarthTexturePNG != "" {
+		if err := patchEarthAtlasInDB(filepath.Join(opts.WorldDir, "db"), opts.EarthTexturePNG, opts.Landmarks); err != nil {
+			return err
+		}
+	}
+
 	if opts.BehaviorPackDir != "" {
 		if err := copyDir(opts.BehaviorPackDir, filepath.Join(opts.WorldDir, "behavior_packs", "world_bp")); err != nil {
 			return fmt.Errorf("embed behavior pack: %w", err)

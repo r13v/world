@@ -7,7 +7,6 @@ import {
 	type ModalFormResponse,
 } from "@minecraft/server-ui"
 import type { LandmarkDefinition, PlanetDefinition } from "../core/types.ts"
-import type { NearestCity } from "./city-life.ts"
 
 const USER_BUSY_RETRY_TICKS = 6
 const USER_BUSY_MAX_ATTEMPTS = 8
@@ -71,6 +70,7 @@ export interface SpaceRemoteDeps {
 	deployRocket: (player: Player) => void
 	launchRocketTo: (player: Player, targetPlanetId: string) => void
 	grantSpaceKit: (player: Player) => void
+	grantMaps: (player: Player) => void
 	grantM8GadgetsPack: (player: Player) => void
 	toggleGameMode: (player: Player) => void
 	teleportToFriend: (player: Player, target: Player) => void
@@ -80,8 +80,6 @@ export interface SpaceRemoteDeps {
 	stopMinigame: () => void
 	summonTitan: (player: Player) => void
 	callSpaceDog: (player: Player) => void
-	getNearestEarthCities: (player: Player) => NearestCity[]
-	getGeoLabel: (player: Player) => string
 	getStatus: (player: Player) => SpaceRemoteStatus
 }
 
@@ -313,6 +311,7 @@ async function openRocketKitMenu(
 		.button({ translate: "world.ui.kit.deploy" })
 		.button({ translate: "world.ui.kit.launch" })
 		.button({ translate: "world.ui.kit.grant" })
+		.button({ translate: "world.ui.kit.maps" })
 		.button({ translate: "world.ui.btn.back" })
 
 	const res = await showWhenReady(player, () => form.show(player))
@@ -328,6 +327,9 @@ async function openRocketKitMenu(
 			return
 		case 2:
 			deps.grantSpaceKit(player)
+			return
+		case 3:
+			deps.grantMaps(player)
 			return
 		default:
 			await openSpaceRemoteMenu(player, deps)
@@ -445,55 +447,6 @@ async function openStatusMenu(
 	if (res && !res.canceled && res.selection === 0) {
 		await openSpaceRemoteMenu(player, deps)
 	}
-}
-
-export async function openWorldMapMenu(
-	player: Player,
-	deps: SpaceRemoteDeps,
-): Promise<void> {
-	const st = deps.getStatus(player)
-	const onEarth = st.planetId === "earth"
-	const nearest = onEarth ? deps.getNearestEarthCities(player) : []
-	const geoText = deps.getGeoLabel(player)
-
-	const form = new ActionFormData()
-		.title({ translate: "world.map.title" })
-		.body(
-			onEarth
-				? {
-						translate: "world.map.body",
-						with: [geoText],
-					}
-				: {
-						translate: "world.map.not_earth",
-						with: { rawtext: [{ translate: `world.planet.${st.planetId}` }] },
-					},
-		)
-
-	for (const city of nearest) {
-		form.button({
-			rawtext: [
-				{ translate: `world.place.${city.id}` },
-				{ text: ` (${city.distance}m ` },
-				{ translate: `world.dir.${city.dirCode}` },
-				{ text: ")" },
-			],
-		})
-	}
-	form.button({ translate: "world.map.all_regions" })
-
-	const res = await showWhenReady(player, () => form.show(player))
-	if (!res || res.canceled || res.selection === undefined) {
-		return
-	}
-	if (res.selection < nearest.length) {
-		const chosen = nearest[res.selection]
-		if (chosen) {
-			deps.gotoLandmark(player, chosen.id)
-		}
-		return
-	}
-	await openRegionsMenu(player, deps)
 }
 
 export async function openSpaceRemoteMenu(

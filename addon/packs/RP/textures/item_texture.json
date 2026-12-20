@@ -23,9 +23,6 @@
 		"world_sulfur_crystal": {
 			"textures": ["textures/items/sulfur_crystal"]
 		},
-		"world_map": {
-			"textures": ["textures/items/world_map"]
-		},
 		"world_jetpack": {
 			"textures": ["textures/items/jetpack"]
 		},
