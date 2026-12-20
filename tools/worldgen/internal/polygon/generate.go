@@ -1134,8 +1134,8 @@ func toBiomeID(id int) (uint32, error) {
 }
 
 func writePackRefs(worldDir string) error {
-	bpRefs := []packRef{{PackID: BehaviorPackUUID, Version: [3]int{0, 2, 0}}}
-	rpRefs := []packRef{{PackID: ResourcePackUUID, Version: [3]int{0, 2, 0}}}
+	bpRefs := []packRef{{PackID: BehaviorPackUUID, Version: [3]int{0, 3, 0}}}
+	rpRefs := []packRef{{PackID: ResourcePackUUID, Version: [3]int{0, 3, 0}}}
 
 	if err := writeJSONFile(filepath.Join(worldDir, "world_behavior_packs.json"), bpRefs); err != nil {
 		return err

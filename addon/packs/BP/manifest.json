@@ -4,21 +4,21 @@
 		"name": "World Planets (BP)",
 		"description": "Planets Add-On for Minecraft Bedrock 26.x",
 		"uuid": "98991973-fb17-450f-a372-a70e0cf752f3",
-		"version": [0, 2, 0],
+		"version": [0, 3, 0],
 		"min_engine_version": [1, 26, 50]
 	},
 	"modules": [
 		{
 			"type": "data",
 			"uuid": "5d93a64c-f8fc-4d54-b2ed-a5aa8f6a95f0",
-			"version": [0, 2, 0]
+			"version": [0, 3, 0]
 		},
 		{
 			"type": "script",
 			"language": "javascript",
 			"uuid": "5e709907-8073-49c2-a09f-87a5fd7fcde1",
 			"entry": "scripts/main.js",
-			"version": [0, 2, 0]
+			"version": [0, 3, 0]
 		}
 	],
 	"dependencies": [
@@ -32,7 +32,7 @@
 		},
 		{
 			"uuid": "f4df435d-65bf-4b2d-af54-9a53303e8ed9",
-			"version": [0, 2, 0]
+			"version": [0, 3, 0]
 		}
 	]
 }
