@@ -1,6 +1,8 @@
 package polygon
 
 import (
+	"bytes"
+	"encoding/binary"
 	"fmt"
 	"image/png"
 	"math"
@@ -316,5 +318,33 @@ func ExportShareableMCWorld(worldDir, outZip string) error {
 		return fmt.Errorf("close staged leveldb: %w", err)
 	}
 
+	// Require joining multiplayer clients to download the bundled Resource Pack so 3D models and RU/EN text load.
+	if err := setLevelDatTexturePacksRequired(filepath.Join(stageDir, "level.dat")); err != nil {
+		return err
+	}
+
 	return packMCWorld(stageDir, outZip)
+}
+
+func setLevelDatTexturePacksRequired(levelDatPath string) error {
+	//nolint:gosec // levelDatPath is staged inside ExportShareableMCWorld.
+	raw, err := os.ReadFile(levelDatPath)
+	if err != nil {
+		return fmt.Errorf("read staged level.dat: %w", err)
+	}
+	const key = "texturePacksRequired"
+	needle := make([]byte, 1+2+len(key))
+	needle[0] = 1 // NBT TAG_Byte
+	binary.LittleEndian.PutUint16(needle[1:3], uint16(len(key)))
+	copy(needle[3:], key)
+	idx := bytes.Index(raw, needle)
+	if idx < 0 || idx+len(needle) >= len(raw) {
+		return fmt.Errorf("level.dat missing %s TAG_Byte", key)
+	}
+	raw[idx+len(needle)] = 1
+	//nolint:gosec // levelDatPath is staged inside ExportShareableMCWorld.
+	if err := os.WriteFile(levelDatPath, raw, 0o600); err != nil {
+		return fmt.Errorf("write staged level.dat: %w", err)
+	}
+	return nil
 }
