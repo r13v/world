@@ -1574,7 +1574,8 @@ system.beforeEvents.startup.subscribe((event) => {
 	registryCmd.registerCommand(
 		{
 			name: "world:goto",
-			description: `Travel to a landmark (${Array.from(landmarksById.keys()).join(", ")})`,
+			description:
+				"Travel to a city or landmark by ID (e.g. moscow, paris, everest)",
 			permissionLevel: CommandPermissionLevel.Any,
 			cheatsRequired: false,
 			mandatoryParameters: [
